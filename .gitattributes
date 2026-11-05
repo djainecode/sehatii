@@ -1,0 +1,27 @@
+# Normalize text files in the repository; check out with the line endings each kind of file needs.
+* text=auto
+
+# Windows scripts keep CRLF so PowerShell and cmd run them as written.
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Unix scripts and the Maven wrapper keep LF so they run in CI and in containers.
+*.sh text eol=lf
+mvnw text eol=lf
+
+# The contract and other YAML stay LF, so a copy compares byte for byte on every machine.
+*.yaml text eol=lf
+*.yml text eol=lf
+
+# Binaries.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.jar binary
