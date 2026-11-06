@@ -1,0 +1,10 @@
+# demo: the laptop demo (log 17.6). Everything runs in Compose (S7-02 A), so the database host is the Compose
+# service "postgres", still on port 5433, and Mailpit is the service "mailpit". Compose sets these variables.
+# No first-admin values here, on purpose (CN7-12): the demo takes SEHATII_FIRST_ADMIN_EMAIL and
+# SEHATII_FIRST_ADMIN_PASSWORD from the environment, and from D4 on it refuses to start without them while no
+# admin exists.
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres:5433/sehatii}
+  mail:
+    host: ${SPRING_MAIL_HOST:mailpit}

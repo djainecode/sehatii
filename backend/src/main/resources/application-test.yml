@@ -1,0 +1,13 @@
+# test: the automated tests. The database is Testcontainers' postgres:17 (log 16.11, test plan 1.1 section 5),
+# wired by @ServiceConnection, never the Compose database on 5433. Nothing here may need a real secret.
+management:
+  health:
+    mail:
+      enabled: false
+
+sehatii:
+  # Throwaway first admin for the tests (CN7-12, security summary 1.2 section 6), so CI starts with no secret.
+  # Fake data only (test plan 1.1 section 6: emails @test.local). T-1203 (D4) reads these.
+  first-admin:
+    email: ${SEHATII_FIRST_ADMIN_EMAIL:admin@test.local}
+    password: ${SEHATII_FIRST_ADMIN_PASSWORD:test-only-admin-password}

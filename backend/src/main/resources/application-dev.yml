@@ -1,0 +1,12 @@
+# dev: your machine. PostgreSQL and Mailpit run in Docker Compose (backend/compose.yaml); the backend runs from
+# mvnw (S7-02 A). Port 5433 is the database port everywhere: Compose, this file, the README.
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/sehatii}
+
+sehatii:
+  # Throwaway first admin for dev (CN7-12, security summary 1.2 section 6), so a fresh clone starts. Not a
+  # secret: it only ever exists in a local database. Set both variables in backend/.env to use your own.
+  first-admin:
+    email: ${SEHATII_FIRST_ADMIN_EMAIL:admin@dev.local}
+    password: ${SEHATII_FIRST_ADMIN_PASSWORD:dev-only-admin-password}
