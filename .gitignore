@@ -35,3 +35,6 @@ secrets/
 *.log
 .DS_Store
 Thumbs.db
+
+# Generated output (Spring Modulith's javadoc.json when an editor compiles from the root)
+build/
