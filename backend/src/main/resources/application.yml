@@ -1,12 +1,10 @@
 # Sehatii backend, settings shared by every profile (guide section 3; work-plan 1.2 section 4, row "Docker Compose,
 # profiles dev, test and demo, environment variables"). Profiles: dev (your machine), test (the automated tests),
 # demo (the laptop demo, log 17.6). Secrets only come from the environment (log 16.6, S5-42 c, security summary
-# 1.2 section 6): in dev they come from backend/.env (S7-03), imported here; in demo, from Compose's environment.
+# 1.2 section 6): in dev from backend/.env, which application-dev.yml imports (S7-03); in demo from Compose.
 spring:
   application:
     name: sehatii-backend
-  config:
-    import: optional:file:.env[.properties]
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/sehatii}
     username: ${SPRING_DATASOURCE_USERNAME:sehatii}
@@ -14,6 +12,7 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
+      # OP-05 check 2 (T-2101): Hibernate 7.4.5 checks every mapped entity against the schema at startup.
       ddl-auto: validate
     properties:
       hibernate:
@@ -26,6 +25,20 @@ spring:
   mail:
     host: ${SPRING_MAIL_HOST:localhost}
     port: ${SPRING_MAIL_PORT:1025}
+  modulith:
+    # OP-05 check 1 (guide section 7; S7-04 A; log 9.6; job catalog 1.1 section 5). Names read from Spring
+    # Modulith 2.1.1's sources at tag 2.1.1 (PersistentApplicationEventMulticaster, JdbcConfigurationProperties).
+    events:
+      # Incomplete publications are submitted again when the application starts (default false).
+      republish-outstanding-events-on-restart: true
+      # S5-19 g: completed publications are removed at completion, by Modulith's own setting (default update).
+      completion-mode: delete
+      jdbc:
+        # V014 creates the table (S7-04 A): Modulith's own initializer stays off (its default, stated here).
+        schema-initialization:
+          enabled: false
+        # The table lives in public (S5-14); stated so the table name never depends on the search path.
+        schema: public
 
 server:
   port: 8080
@@ -41,12 +54,11 @@ springdoc:
     path: /swagger-ui.html
 
 sehatii:
-  # The zone constant of IF-19 (scheduling note 1.1, section 1); read from D2 on.
-  zone: Africa/Algiers
   # The first admin (AC-07 in state diagrams 1.3; security summary 1.2; log 11.4, FR-ADM-06; CN7-12). Created at
   # startup, set up, only if no account with role ADMIN exists; no link, no EV-06, no email. Read from D4 on. Here
   # there is no default: the dev and test profiles carry throwaway values, and the demo profile and any real
   # environment take both from the environment. If no admin exists and either is blank, startup fails (D4).
+  # (The zone is a constant in code, IF-19's Clock.ZONE, as scheduling note 1.1 section 1 says; not a property.)
   first-admin:
     email: ${SEHATII_FIRST_ADMIN_EMAIL:}
     password: ${SEHATII_FIRST_ADMIN_PASSWORD:}

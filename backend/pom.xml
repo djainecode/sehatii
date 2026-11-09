@@ -1,6 +1,6 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Sehatii backend Â· step 7 skeleton Â· guide section 1 (work-plan 1.2 section 4, row "Spring Boot project, Maven,
+  Sehatii backend · step 7 skeleton · guide section 1 (work-plan 1.2 section 4, row "Spring Boot project, Maven,
   module packages"). Versions: the parent manages Spring Framework 7.0.9, Spring Security 7.1.1, Hibernate 7.4.5,
   Flyway 12.4.0, Testcontainers 2.0.5, the PostgreSQL driver 42.7.13 and JUnit Jupiter 6.0.3 (read from Boot
   4.1.1's own dependency file). Boot does not manage the four versions in <properties>: with openapi-diff, checked
@@ -28,7 +28,8 @@
         <!-- Not managed by Boot. Initializr maps Boot [4.1.0-M1, 4.2.0-M1) to these two. -->
         <spring-modulith.version>2.1.1</spring-modulith.version>
         <springdoc.version>3.2.0</springdoc.version>
-        <!-- Not managed by Boot. Latest releases named by each project's README; checked in section 2. -->
+        <!-- Not managed by Boot. 8.20.0 is the release on Maven Central that D1's run resolved (the README's 8.23.0
+             isn't on Central). Every pin here is checked on Central by tools/step7-d2_v1.0/check-pins.ps1. -->
         <bucket4j.version>8.20.0</bucket4j.version>
         <!-- Pinned (log 4.8, BR-03). Its Algerian mobile metadata is the rule's second half. -->
         <libphonenumber.version>9.0.42</libphonenumber.version>
@@ -82,10 +83,15 @@
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 
-        <!-- Modules (log 17.3). The JDBC event registry joins in D2 with V014 (S7-04). -->
+        <!-- Modules (log 17.3). The JDBC event publication registry with its Jackson serializer, on our own table
+             public.event_publication, created by V014 (S7-04 A, OP-05 check 1, guide section 7). -->
         <dependency>
             <groupId>org.springframework.modulith</groupId>
             <artifactId>spring-modulith-starter-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-starter-jdbc</artifactId>
         </dependency>
 
         <!-- API description and Swagger UI (plan 1.8 step 7; T-9001 in D5) -->

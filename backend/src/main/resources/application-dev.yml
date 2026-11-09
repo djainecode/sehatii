@@ -1,6 +1,11 @@
 # dev: your machine. PostgreSQL and Mailpit run in Docker Compose (backend/compose.yaml); the backend runs from
 # mvnw (S7-02 A). Port 5433 is the database port everywhere: Compose, this file, the README.
 spring:
+  config:
+    # backend/.env from scripts/GenerateDevSecrets.java (S7-03 A). Imported here and only here, so the tests on
+    # your machine see the same configuration as CI, which has no .env (Boot 4.1.1 allows an import in a profile
+    # file: InvalidConfigDataPropertyException lists only spring.profiles.* as forbidden there).
+    import: optional:file:.env[.properties]
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/sehatii}
 

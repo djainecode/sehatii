@@ -3,8 +3,10 @@
 #   demo: docker compose --profile demo up -d --build   -> the same, plus the backend in a container
 # Port 5433 is the database port everywhere: on your machine, inside the Compose network, in the profiles and
 # in the README (PostgreSQL itself listens on 5433, so no URL ever says 5432).
-# Variables come from backend/.env, which Compose reads for ${...} and Spring imports (S7-03).
-name: sehatii
+# Variables come from backend/.env, which Compose reads for ${...} and the dev profile imports (S7-03).
+# The project name is the skeleton's own, so no other Compose project on your machine (the step 5 spike, an old
+# experiment) shares it: "docker compose down" here never touches their containers or volumes (guide 3.1).
+name: sehatii-skeleton
 
 services:
   postgres:
@@ -26,8 +28,8 @@ services:
       retries: 30
 
   mailpit:
-    # Not pinned yet: the evidence of D1 records the version it pulled, and D2 pins it.
-    image: axllent/mailpit:latest
+    # Pinned to the version D1's run pulled (d1-result.txt: "/mailpit v1.33.0").
+    image: axllent/mailpit:v1.33.0
     ports:
       - "1025:1025"
       - "8025:8025"
