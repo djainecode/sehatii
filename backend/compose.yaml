@@ -44,6 +44,10 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?no backend/.env - run java scripts/GenerateDevSecrets.java}
       SPRING_MAIL_HOST: mailpit
       SPRING_MAIL_PORT: "1025"
+      # The RS256 keys (S5-42): from backend/.env, where each PEM is one line with \n escapes; the backend reads the
+      # escapes as line breaks. Empty when unset, and then the backend stops at startup with a clear message.
+      SEHATII_JWT_PRIVATE_KEY: ${SEHATII_JWT_PRIVATE_KEY:-}
+      SEHATII_JWT_PUBLIC_KEY: ${SEHATII_JWT_PUBLIC_KEY:-}
       # The first admin (AC-07, CN7-12): the demo takes both from the environment (backend/.env or the shell).
       # Empty when unset, so "docker compose up" for dev never needs them; from D4 on the backend itself refuses
       # to start with a clear message if no admin exists and either is blank.

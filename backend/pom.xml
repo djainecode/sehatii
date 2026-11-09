@@ -68,7 +68,8 @@
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <scope>runtime</scope>
+            <!-- Compile scope since D3: ViolatedConstraint reads PSQLException's ServerErrorMessage.getConstraint(),
+                 the constraint name field of PostgreSQL's error protocol, which doesn't depend on lc_messages. -->
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -81,6 +82,17 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
+        <!-- Security (OP-04, S7-12 A, S7-17): Spring Security 7.1.1 and its JOSE support (Nimbus) for RS256.
+             Not the resource-server starter: oauth2ResourceServer() would exempt cookie-borne tokens from CSRF. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-jose</artifactId>
         </dependency>
 
         <!-- Modules (log 17.3). The JDBC event publication registry with its Jackson serializer, on our own table
@@ -101,7 +113,7 @@
             <version>${springdoc.version}</version>
         </dependency>
 
-        <!-- Rate limits (log 16.4); used from D3 -->
+        <!-- Rate limits (log 16.4): shared.RateLimiter since D3 -->
         <dependency>
             <groupId>com.bucket4j</groupId>
             <artifactId>bucket4j_jdk17-core</artifactId>
@@ -124,6 +136,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

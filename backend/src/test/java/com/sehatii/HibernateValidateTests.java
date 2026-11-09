@@ -59,7 +59,7 @@ class HibernateValidateTests {
         // the samples are mapped, in two schemas
         Set<String> entities = emf.getMetamodel().getEntities().stream().map(EntityType::getName)
                 .collect(Collectors.toSet());
-        assertThat(entities).contains("Appointment", "RefreshToken");
+        assertThat(entities).contains("Appointment", "RefreshToken", "Account");
         Map<String, String> schemas = Map.of(
                 "Appointment", Appointment.class.getAnnotation(Table.class).schema(),
                 "RefreshToken", RefreshToken.class.getAnnotation(Table.class).schema());
@@ -79,7 +79,7 @@ class HibernateValidateTests {
                 hash[i] = (byte) (i * 7 + 1);
             }
             RefreshToken token = refreshTokens.saveAndFlush(new RefreshToken(accountId, hash, UUID.randomUUID(),
-                    Instant.parse("2027-01-01T00:00:00Z")));
+                    Instant.parse("2026-12-25T00:00:00Z"), Instant.parse("2027-01-01T00:00:00Z")));
             tokenId = token.getId();
             assertThat(tokenId).isNotNull();
             assertThat(jdbc.queryForObject("select octet_length(token_hash) from identity.refresh_token where id = ?",

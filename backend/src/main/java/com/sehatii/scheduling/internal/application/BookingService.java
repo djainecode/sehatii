@@ -4,7 +4,8 @@ import com.sehatii.scheduling.internal.domain.Appointment;
 import com.sehatii.scheduling.internal.domain.AppointmentStatus;
 import com.sehatii.scheduling.internal.persistence.AppointmentRepository;
 import com.sehatii.shared.Clock;
-import com.sehatii.shared.ViolatedConstraint;
+import com.sehatii.shared.ConstraintCodes;
+import com.sehatii.shared.ErrorCode;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ResultSetExtractor;
@@ -23,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
  * </ol>
  * A loser waits on the lock, then finds the cells occupied: SLOT_TAKEN, never a 500. If a path ever skipped the
  * lock, the exclusion constraint {@code appointment_no_overlap_ex} would refuse the insert with 23P01, and this
- * service answers SLOT_TAKEN from the constraint's name: the constraint is the guarantee (log 6.4).
+ * service answers SLOT_TAKEN from the constraint's name through {@link ConstraintCodes}: the constraint is the
+ * guarantee (log 6.4). T-2104 proves that path on a real 23P01, without the lock.
  *
  * <p>Slice 7 grows it into SQ-01's engine: the idempotency key (CV-12), IF-01's account check, IF-07's reads, the
  * slot calculator, the history row (AP-01) and EV-13. Slot facts are passed in here because IF-07 doesn't exist yet.
@@ -70,7 +72,7 @@ public class BookingService {
         try {
             return appointments.saveAndFlush(candidate).getId();
         } catch (DataIntegrityViolationException e) {
-            if (ViolatedConstraint.nameOf(e).filter(NO_OVERLAP::equals).isPresent()) {
+            if (ConstraintCodes.codeFor(e).filter(ErrorCode.SLOT_TAKEN::equals).isPresent()) {
                 throw new SlotTakenException("refused by " + NO_OVERLAP, e);
             }
             throw e;

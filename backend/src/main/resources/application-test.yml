@@ -6,6 +6,9 @@ management:
       enabled: false
 
 sehatii:
+  # A fresh RS256 pair in memory for each test run (JwtConfiguration), so CI needs no key and no secret.
+  jwt:
+    ephemeral-keys: true
   # Throwaway first admin for the tests (CN7-12, security summary 1.2 section 6), so CI starts with no secret.
   # Fake data only (test plan 1.1 section 6: emails @test.local). T-1203 (D4) reads these.
   first-admin:

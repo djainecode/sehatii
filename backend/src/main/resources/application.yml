@@ -54,6 +54,12 @@ springdoc:
     path: /swagger-ui.html
 
 sehatii:
+  # RS256 keys (S5-42 a and c; identity.internal.security.JwtConfiguration): from backend/.env in dev, from the
+  # environment in the demo. No default: startup stops with a clear message if either is missing. Only the test
+  # profile generates a throwaway pair in memory (application-test.yml).
+  jwt:
+    private-key: ${SEHATII_JWT_PRIVATE_KEY:}
+    public-key: ${SEHATII_JWT_PUBLIC_KEY:}
   # The first admin (AC-07 in state diagrams 1.3; security summary 1.2; log 11.4, FR-ADM-06; CN7-12). Created at
   # startup, set up, only if no account with role ADMIN exists; no link, no EV-06, no email. Read from D4 on. Here
   # there is no default: the dev and test profiles carry throwaway values, and the demo profile and any real

@@ -12,9 +12,11 @@ import java.util.UUID;
 /**
  * A refresh token, stored hashed (log 15.4, BR-06; S5-21: SHA-256, 32 bytes). Table identity.refresh_token (V003).
  *
- * <p>D2 maps it as OP-05 check 2's sample of two patterns (T-2101): a {@code bytea} hash as {@code byte[]}, and an
- * identity key ({@code GENERATED ALWAYS AS IDENTITY}) in a second schema. D3's refresh rotation (S5-36, SQ-12)
- * grows it. The columns with a database default ({@code created_at}, {@code updated_at}) aren't mapped yet.
+ * <p>D2 mapped it as OP-05 check 2's sample of two patterns (T-2101): a {@code bytea} hash as {@code byte[]}, and
+ * an identity key ({@code GENERATED ALWAYS AS IDENTITY}) in a second schema. D3's refresh rotation (S5-36 A, SQ-12)
+ * adds {@code created_at}, set from IF-19's clock: S5-36 measures the 30-second grace from the replacing token's
+ * {@code created_at}, so it must follow the application's clock, not the database's {@code now()}.
+ * {@code updated_at} keeps its database default.
  */
 @Entity
 @Table(schema = "identity", name = "refresh_token")
@@ -45,17 +47,39 @@ public class RefreshToken {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
     protected RefreshToken() {
     }
 
-    public RefreshToken(long accountId, byte[] tokenHash, UUID familyId, Instant expiresAt) {
+    public RefreshToken(long accountId, byte[] tokenHash, UUID familyId, Instant createdAt, Instant expiresAt) {
         if (tokenHash == null || tokenHash.length != 32) {
             throw new IllegalArgumentException("a refresh token hash is 32 bytes (S5-21)");
         }
         this.accountId = accountId;
         this.tokenHash = tokenHash.clone();
         this.familyId = familyId;
+        this.createdAt = createdAt;
         this.expiresAt = expiresAt;
+    }
+
+    /** Rotated: replaced by a newer token of the family (SQ-12, first branch). */
+    public void replacedBy(long newTokenId, Instant now) {
+        this.replacedById = newTokenId;
+        this.rotatedAt = now;
+    }
+
+    public boolean isRevoked() {
+        return revokedAt != null;
+    }
+
+    public boolean isExpiredAt(Instant now) {
+        return !expiresAt.isAfter(now);
+    }
+
+    public boolean isReplaced() {
+        return replacedById != null;
     }
 
     public Long getId() {
@@ -88,5 +112,9 @@ public class RefreshToken {
 
     public Instant getRevokedAt() {
         return revokedAt;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 }

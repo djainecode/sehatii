@@ -16,7 +16,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.modulith.events.IncompleteEventPublications;
-import org.springframework.modulith.events.core.EventPublicationRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -55,9 +54,6 @@ class EventPublicationTests {
     IncompleteEventPublications incomplete;
 
     @Autowired
-    EventPublicationRepository registryRepository;
-
-    @Autowired
     FlakyListener listener;
 
     @Autowired
@@ -68,7 +64,9 @@ class EventPublicationTests {
 
     @Test
     void t2103_anEventSurvivesAFailedListenerAndIsRedelivered() {
-        // the settings of check 1, as Modulith 2.1.1 reads them
+        // the settings of check 1, as Modulith 2.1.1 reads them. (D2 also asserted the registry bean's class name
+        // contains "Jdbc"; in your run the bean is a JDK proxy, jdk.proxy2.$Proxy216, so that line is gone. The
+        // publication row appearing in public.event_publication below is what proves the JDBC registry.)
         assertThat(env.getProperty("spring.modulith.events.republish-outstanding-events-on-restart", Boolean.class))
                 .isTrue();
         assertThat(env.getProperty("spring.modulith.events.completion-mode")).isEqualTo("delete");

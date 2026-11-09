@@ -1,0 +1,239 @@
+package com.sehatii;
+
+import com.sehatii.identity.internal.application.SessionService;
+import com.sehatii.identity.internal.security.SessionCookies;
+import com.sehatii.scheduling.internal.domain.Appointment;
+import com.sehatii.scheduling.internal.domain.OfferingType;
+import com.sehatii.scheduling.internal.persistence.AppointmentRepository;
+import com.sehatii.shared.Caller;
+import com.sehatii.shared.CodedException;
+import com.sehatii.shared.ErrorCode;
+import com.sehatii.shared.NotFoundException;
+import com.sehatii.shared.RateLimit;
+import com.sehatii.shared.RateLimiter;
+import jakarta.servlet.http.Cookie;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * What every D3 web test shares (T-2012, T-2104, T-5009, T-9004 to T-9008, T-9013): an adjustable clock, accounts
+ * and sessions, a CSRF pair, and test-only endpoints. Every one of those tests imports exactly
+ * {@code TestcontainersConfiguration} and this class and uses {@code @AutoConfigureMockMvc}, so Spring caches one
+ * context for all of them, with one postgres:17 container (your D6 note: the base classes of D6 make that the rule
+ * for every test).
+ *
+ * <p>The probe endpoints live only here, nested in a test configuration: Spring Boot's test filter keeps them out
+ * of component scanning, so no other context sees them, D5's contract check included (S7-06 A: the code never
+ * exposes an operation outside the contract).
+ */
+@TestConfiguration(proxyBeanMethods = false)
+@Import({ WebTestSupport.ProbeController.class, WebTestSupport.ProbeService.class, WebTestSupport.Accounts.class })
+public class WebTestSupport {
+
+    /** The CSRF pair the tests send: the same value in the cookie and the header (CV-10.3). */
+    public static final String CSRF_VALUE = "test-csrf-token-value";
+    public static final String CSRF_HEADER = "X-XSRF-TOKEN";
+
+    public static Cookie csrfCookie() {
+        return new Cookie("XSRF-TOKEN", CSRF_VALUE);
+    }
+
+    @Bean
+    @Primary
+    MutableClock mutableClock() {
+        return new MutableClock();
+    }
+
+    /** The application's time, movable by a test (IF-19). Tests that move it call {@link #reset()} afterwards. */
+    public static class MutableClock extends java.time.Clock {
+
+        private volatile Duration offset = Duration.ZERO;
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public java.time.Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return Instant.now().plus(offset);
+        }
+
+        public void advance(Duration by) {
+            offset = offset.plus(by);
+        }
+
+        public void reset() {
+            offset = Duration.ZERO;
+        }
+    }
+
+    /** Accounts and sessions for the tests: fake data only (test plan 1.1, section 6). */
+    public static class Accounts {
+
+        private static final AtomicInteger PHONE = new AtomicInteger((int) (System.nanoTime() % 1_000_000));
+
+        private final JdbcTemplate jdbc;
+        private final SessionService sessions;
+
+        Accounts(JdbcTemplate jdbc, SessionService sessions) {
+            this.jdbc = jdbc;
+            this.sessions = sessions;
+        }
+
+        /** A new active account of this role (PATIENT, DOCTOR or ADMIN); its id. */
+        public long create(String role) {
+            String email = role.toLowerCase() + "-" + UUID.randomUUID() + "@test.local";
+            if (role.equals("ADMIN")) {
+                return jdbc.queryForObject("insert into identity.account (role, email, language)"
+                        + " values ('ADMIN', ?, 'fr') returning id", Long.class, email);
+            }
+            String phone = "+21355" + String.format("%07d", PHONE.incrementAndGet() % 10_000_000);
+            return jdbc.queryForObject("insert into identity.account (role, email, language, first_name, family_name,"
+                    + " phone) values (?, ?, 'fr', 'Test', 'Account', ?) returning id", Long.class, role, email, phone);
+        }
+
+        /** A session for the account: its two cookies, as the browser would send them. */
+        public Cookie[] session(long accountId) {
+            SessionService.Tokens tokens = sessions.start(accountId);
+            return new Cookie[] { new Cookie(SessionCookies.ACCESS, tokens.accessToken()),
+                    new Cookie(SessionCookies.REFRESH, tokens.refreshToken()) };
+        }
+
+        /** The session's cookies plus the CSRF cookie, for unsafe requests. */
+        public Cookie[] sessionWithCsrf(long accountId) {
+            Cookie[] s = session(accountId);
+            return new Cookie[] { s[0], s[1], csrfCookie() };
+        }
+
+        public Cookie accessOnly(long accountId) {
+            return session(accountId)[0];
+        }
+    }
+
+    /** A request body with three Bean Validation rules, for T-9005. */
+    public record ProbeBody(@NotBlank String name, @Size(max = 5) String code, @Email String email) {
+    }
+
+    /** Test-only endpoints behind the real filter chain. */
+    @RestController
+    public static class ProbeController {
+
+        private final ProbeService service;
+        private final RateLimiter limiter;
+        private final AppointmentRepository appointments;
+
+        ProbeController(ProbeService service, RateLimiter limiter, AppointmentRepository appointments) {
+            this.service = service;
+            this.limiter = limiter;
+            this.appointments = appointments;
+        }
+
+        @GetMapping("/api/v1/me/t-probe")
+        Map<String, Object> who() {
+            Caller caller = Caller.require();
+            return Map.of("accountId", caller.accountId(), "role", caller.role());
+        }
+
+        @PostMapping("/api/v1/me/t-probe")
+        ResponseEntity<Void> unsafe() {
+            return ResponseEntity.noContent().build();
+        }
+
+        @GetMapping("/api/v1/me/t-boom")
+        String boom() {
+            throw new IllegalStateException("T-9005: an unexpected failure, on purpose");
+        }
+
+        @GetMapping("/api/v1/me/t-coded")
+        String coded() {
+            throw CodedException.of(ErrorCode.VERSION_CONFLICT, "T-9005: a coded refusal");
+        }
+
+        @PostMapping("/api/v1/me/t-validate")
+        ResponseEntity<Void> validate(@Valid @RequestBody ProbeBody body) {
+            return ResponseEntity.noContent().build();
+        }
+
+        @GetMapping("/api/v1/me/t-limited")
+        ResponseEntity<Void> limited(@RequestParam String key) {
+            limiter.consume(RateLimit.LOGIN_PER_IP, key);
+            return ResponseEntity.noContent().build();
+        }
+
+        @GetMapping({ "/api/v1/me/t-agenda", "/api/v1/practice/t-agenda" })
+        String agenda() {
+            return service.agenda();
+        }
+
+        @GetMapping("/api/v1/patient/t-notes/{id}")
+        Map<String, Object> note(@PathVariable long id) {
+            return service.note(id);
+        }
+
+        /** Two overlapping appointments without the advisory lock: the second hits 23P01 (T-2104). */
+        @PostMapping("/api/v1/me/t2104/overlap")
+        String overlap(@RequestParam long doctorId) {
+            Instant start = Instant.parse("2027-03-01T09:00:00Z");
+            appointments.saveAndFlush(Appointment.confirmedForAccount(doctorId, 1L, OfferingType.CABINET, start, 30,
+                    1L, 1L, UUID.randomUUID()));
+            appointments.saveAndFlush(Appointment.confirmedForAccount(doctorId, 1L, OfferingType.CABINET,
+                    start.plusSeconds(15 * 60), 30, 2L, 2L, UUID.randomUUID()));
+            return "not reached";
+        }
+    }
+
+    /** A service with permission codes on its entry points, and the ownership pattern on a sample resource. */
+    public static class ProbeService {
+
+        private final Map<Long, Long> noteOwners = new ConcurrentHashMap<>();
+
+        /** The sample owned resource of T-5009: a note id and its owner. */
+        public void putNote(long noteId, long ownerAccountId) {
+            noteOwners.put(noteId, ownerAccountId);
+        }
+
+        @PreAuthorize("hasAuthority('AGENDA_VIEW')")
+        public String agenda() {
+            return "agenda of " + Caller.require().accountId();
+        }
+
+        @PreAuthorize("hasAuthority('APPOINTMENT_MANAGE_OWN')")
+        public Map<String, Object> note(long noteId) {
+            Long owner = noteOwners.get(noteId);
+            if (owner == null) {
+                throw new NotFoundException("no note " + noteId);
+            }
+            Caller.require().requireOwner(owner);
+            return Map.of("noteId", noteId, "owner", owner);
+        }
+    }
+}
