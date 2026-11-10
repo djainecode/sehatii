@@ -1,0 +1,9 @@
+# The operations the backend must expose (T-9001, the contract check). One operationId per line, with its EP
+# number as a comment. The check fails if a listed operation isn't exposed, if an exposed operation isn't in
+# docs/03-api/openapi.yaml, or if an exposed operation differs from its entry there. An operation that's neither
+# listed nor exposed fails nothing. Add an operation here in the pull request that finishes it.
+getCsrfToken          # EP-001
+refreshSession        # EP-004
+logout                # EP-005
+listSimulatedSms      # EP-021
+clearSimulatedSms     # EP-022

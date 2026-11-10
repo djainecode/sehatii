@@ -6,9 +6,12 @@
 # changed files, and "backend" runs only when they include backend/**, the contract (docs/03-api/openapi.yaml,
 # which the contract check T-9001 reads) or this file. A skipped job satisfies a required check.
 #
-# D1 runs: build, unit and integration tests on Testcontainers (Docker is on GitHub's Ubuntu runners).
-# Later deliveries add to the same "mvnw verify": the 20-thread test (T-3100, D2), Modulith's verification (T-9002,
-# D3, after the security foundation), the contract check (T-9001, D5), and the 41 spike checks (T-2201 to T-2241, D6).
+# One "mvnw verify" runs everything (test plan 1.1, section 5): build; unit, integration, database, concurrency,
+# API, permission and job tests on Testcontainers (Docker is on GitHub's Ubuntu runners); Modulith's verification
+# (T-9002); and the contract check (T-9001), which reads docs/03-api/openapi.yaml from this repository and
+# backend/src/test/resources/contract/expected-operations.txt. The job must be green before merge.
+# After the build, the contract check's report and the code's API description are kept as an artifact, and the
+# report goes into the job's summary, whatever the result.
 name: backend
 
 on:
@@ -84,3 +87,25 @@ jobs:
           name: surefire-reports
           path: backend/target/surefire-reports/
           if-no-files-found: ignore
+      - name: Keep the contract check's report and the code's API description
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-check
+          path: backend/target/contract-check/
+          if-no-files-found: ignore
+      - name: Contract check in the job summary
+        if: always()
+        run: |
+          {
+            echo "### Contract check (T-9001)"
+            echo
+            if [ -f target/contract-check/report.txt ]; then
+              echo '```'
+              head -c 60000 target/contract-check/report.txt
+              echo
+              echo '```'
+            else
+              echo "No report: the build stopped before the contract check ran."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

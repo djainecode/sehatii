@@ -68,6 +68,10 @@ management:
         include: health
 
 springdoc:
+  # The API description of the running code (/v3/api-docs) and Swagger UI. Responses say application/json, as the
+  # contract does, instead of springdoc's default "*/*" (D5, guide 23.2). The contract check (T-9001) compares this
+  # description with docs/03-api/openapi.yaml.
+  default-produces-media-type: application/json
   swagger-ui:
     path: /swagger-ui.html
 
