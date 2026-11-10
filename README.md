@@ -19,6 +19,8 @@ Sehatii is an online platform for booking medical consultations with private pra
 | JDK 21 | Eclipse Temurin 21 (`winget install EclipseAdoptium.Temurin.21.JDK`) | Temurin 21 or OpenJDK 21 |
 | Docker | Docker Desktop, running | Docker Engine with the Compose plugin (`docker compose version` must work), and your user in the `docker` group |
 
+**WSL 2 on Windows** works as Linux, with Docker Desktop's WSL integration turned on for your distribution. GitHub refuses passwords over HTTPS, so let Git in WSL use the Windows Git Credential Manager that Git for Windows installed: `git config --global credential.helper "/mnt/c/Program\ Files/Git/ucrt64/bin/git-credential-manager.exe"`. Older Git for Windows versions keep it in `mingw64/bin` instead of `ucrt64/bin`: check which one exists with `ls "/mnt/c/Program Files/Git/"*/bin/git-credential-manager.exe`.
+
 You don't need Maven: the project carries its own wrapper (`mvnw`, `mvnw.cmd`), which downloads the right Maven the first time. Four ports must be free: **5433** (PostgreSQL), **8080** (the backend), **1025** and **8025** (Mailpit, the mail catcher).
 
 The first run downloads Maven, the libraries and the Docker images, so give it a few minutes. Later runs start in under a minute.
@@ -71,7 +73,7 @@ Stop the backend with Ctrl+C. `docker compose stop` stops the database and Mailp
 ./mvnw verify            # Linux
 ```
 
-Docker must be running. The tests start their own PostgreSQL 17 and Mailpit containers (Testcontainers), separate from the ones above, so your dev data is never touched. `verify` runs everything CI runs:
+Docker must be running. The tests start their own PostgreSQL 17 and Mailpit containers (Testcontainers), separate from the ones above, so your dev data is never touched. One PostgreSQL container serves the whole run, so a new backend test extends `WebTestBase` (MockMvc and the test helpers) or `DatabaseTestBase`, and deletes the rows it commits. `verify` runs everything CI runs:
 - the unit, integration, database, concurrency, API, permission and job tests;
 - Spring Modulith's check that no module reaches into another's internals;
 - the **contract check**: every operation the backend exposes must match `docs/03-api/openapi.yaml`, and every operation listed in `backend/src/test/resources/contract/expected-operations.txt` must be exposed. Its report is in `backend/target/contract-check/report.txt`.

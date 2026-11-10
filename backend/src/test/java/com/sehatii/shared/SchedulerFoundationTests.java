@@ -2,21 +2,15 @@ package com.sehatii.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.sehatii.TestcontainersConfiguration;
-import com.sehatii.WebTestSupport;
+import com.sehatii.WebTestBase;
 import com.sehatii.shared.internal.EventResubmissionJob;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
-import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.config.TaskManagementConfigUtils;
-import org.springframework.test.context.ActiveProfiles;
 
 /**
  * The scheduler foundation (FR-AGD-04; S5-41; job catalog 1.1, section 1; guide section 18). No catalog row: each
@@ -25,17 +19,10 @@ import org.springframework.test.context.ActiveProfiles;
  * (rules 2 and 4); the scheduler's settings are S5-41's; JB-09 runs every 10 minutes with a fixed delay; and in the
  * test profile nothing is scheduled at all, so no job runs behind a test's back.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class SchedulerFoundationTests {
+class SchedulerFoundationTests extends WebTestBase {
 
     @Autowired
     Jobs jobs;
-
-    @Autowired
-    JdbcTemplate jdbc;
 
     @Autowired
     Environment env;

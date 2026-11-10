@@ -5,17 +5,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.sehatii.TestcontainersConfiguration;
+import com.sehatii.WebTestBase;
 import com.sehatii.WebTestSupport;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * T-5009 (S5-27 A; DL-10; permissions 1.8, sections 1 to 3; security summary 1.2, section 9, item 3): the permission
@@ -29,23 +23,10 @@ import org.springframework.test.web.servlet.MockMvc;
  * </ul>
  * The "someone else's record" tests of each real resource (T-5001 to T-5008) come with their slices.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class PermissionTests {
-
-    @Autowired
-    MockMvc mvc;
-
-    @Autowired
-    WebTestSupport.Accounts accounts;
+class PermissionTests extends WebTestBase {
 
     @Autowired
     WebTestSupport.ProbeService probes;
-
-    @Autowired
-    JdbcTemplate jdbc;
 
     @Test
     void t5009_permissionCodesFromRolePermissionAreCheckedByPreAuthorize_andOwnershipAnswers404() throws Exception {

@@ -2,11 +2,10 @@ package com.sehatii.scheduling.internal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.sehatii.TestcontainersConfiguration;
+import com.sehatii.WebTestBase;
 import com.sehatii.scheduling.internal.domain.OfferingType;
 import com.sehatii.scheduling.internal.persistence.AppointmentRepository;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -17,13 +16,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
 
 /**
  * T-3100, OP-05 check 3 (NFR-PERF-03; log 6.4; rule L-1; migrations notes 1.3, section 8, item 1; S7-05 A; guide
@@ -32,26 +24,16 @@ import org.springframework.test.context.ActiveProfiles;
  * CI with every {@code mvnw verify} (NFR-TST-01, plan 1.8 P-10).
  *
  * <p>The clock is fixed (IF-19), so "now" doesn't depend on the day the test runs: the slot is the next morning.
+ * Until D5 this class had its own context with a fixed {@code java.time.Clock} bean, and so its own container; since
+ * D6 it shares the web context and stops the shared clock at {@link #NOW} ({@code WebTestBase} restarts it after the
+ * test).
  */
-@SpringBootTest
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, BookingConcurrencyTests.FixedTime.class })
-class BookingConcurrencyTests {
+class BookingConcurrencyTests extends WebTestBase {
 
     static final Instant NOW = Instant.parse("2027-01-04T08:00:00Z");
     static final Instant SLOT = Instant.parse("2027-01-05T09:00:00Z");
     static final long DOCTOR = 3100L;
     static final int THREADS = 20;
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class FixedTime {
-
-        @Bean
-        @Primary
-        java.time.Clock fixedClock() {
-            return java.time.Clock.fixed(NOW, ZoneOffset.UTC);
-        }
-    }
 
     @Autowired
     BookingService booking;
@@ -59,11 +41,9 @@ class BookingConcurrencyTests {
     @Autowired
     AppointmentRepository appointments;
 
-    @Autowired
-    JdbcTemplate jdbc;
-
     @Test
     void t3100_twentyThreadsBookOneSlot_oneSuccess_nineteenSlotTaken_oneRow() throws Exception {
+        clock.fixAt(NOW);
         jdbc.update("delete from scheduling.appointment where doctor_id = ?", DOCTOR);
         ExecutorService pool = Executors.newFixedThreadPool(THREADS);
         CountDownLatch ready = new CountDownLatch(THREADS);

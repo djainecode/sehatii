@@ -20,9 +20,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -48,11 +45,8 @@ import org.springframework.web.context.WebApplicationContext;
  * description changed in memory, so a check that passes because it compares nothing can't go unnoticed. Both write
  * what they compared to {@code target/contract-check/}, which CI keeps as an artifact.
  */
-@SpringBootTest
-@ActiveProfiles("test")
-@Import(TestcontainersConfiguration.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class ContractCheckTests {
+class ContractCheckTests extends DatabaseTestBase {
 
     static final Path CONTRACT = Path.of(System.getProperty("sehatii.contract", "../docs/03-api/openapi.yaml"));
     static final Path REPORT = Path.of("target", "contract-check");

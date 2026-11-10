@@ -22,10 +22,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -42,15 +45,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * What every web test shares (D3: T-2012, T-2104, T-5009, T-9004 to T-9008, T-9013; D4: T-1203, T-2103, T-2201 to
- * T-2206, T-4021, T-4022, T-5010, T-9003): an adjustable clock, a switchable developer-tools mode, accounts and
- * sessions, a CSRF pair, and test-only endpoints. Every one of those tests imports exactly
- * {@code TestcontainersConfiguration} and this class and uses {@code @AutoConfigureMockMvc}, so Spring caches one
- * context for all of them, with one postgres:17 container (your D6 note: the base classes of D6 make that the rule
- * for every test).
+ * T-2206, T-4021, T-4022, T-5010, T-9003; D6: T-3100): an adjustable clock, a switchable developer-tools mode,
+ * accounts and sessions, a CSRF pair, and test-only endpoints. Tests reach it through {@link WebTestBase}, which
+ * imports it with {@code TestcontainersConfiguration}, so Spring caches one web context for all of them, on the
+ * run's one postgres:17 container (D6, guide section 28), and puts the clock, the mode and the accounts back after
+ * each test.
  *
  * <p>The probe endpoints live only here, nested in a test configuration: Spring Boot's test filter keeps them out
  * of component scanning, so no other context sees them, D5's contract check included (S7-06 A: the code never
- * exposes an operation outside the contract).
+ * exposes an operation outside the contract). That's why the contract check stays on {@link DatabaseTestBase}.
  */
 @TestConfiguration(proxyBeanMethods = false)
 @Import({ WebTestSupport.ProbeController.class, WebTestSupport.ProbeService.class, WebTestSupport.Accounts.class })
@@ -102,10 +105,14 @@ public class WebTestSupport {
         }
     }
 
-    /** The application's time, movable by a test (IF-19). Tests that move it call {@link #reset()} afterwards. */
+    /**
+     * The application's time, movable by a test (IF-19): real time plus an offset, or a fixed instant plus an offset.
+     * {@link WebTestBase} calls {@link #reset()} after each test.
+     */
     public static class MutableClock extends java.time.Clock {
 
         private volatile Duration offset = Duration.ZERO;
+        private volatile Instant fixed;
 
         @Override
         public ZoneId getZone() {
@@ -119,23 +126,44 @@ public class WebTestSupport {
 
         @Override
         public Instant instant() {
-            return Instant.now().plus(offset);
+            Instant base = fixed;
+            return (base == null ? Instant.now() : base).plus(offset);
         }
 
         public void advance(Duration by) {
             offset = offset.plus(by);
         }
 
+        /** Stops the clock at this instant (T-3100: "now" doesn't depend on the day the test runs). */
+        public void fixAt(Instant at) {
+            fixed = at;
+            offset = Duration.ZERO;
+        }
+
+        /** Back to the real time. */
         public void reset() {
+            fixed = null;
             offset = Duration.ZERO;
         }
     }
 
-    /** Accounts and sessions for the tests: fake data only (test plan 1.1, section 6). */
+    /**
+     * Accounts and sessions for the tests: fake data only (test plan 1.1, section 6). It remembers the accounts it
+     * creates, and {@link WebTestBase} deletes them after each test with {@link #deleteCreated()} (test plan 1.1,
+     * section 5; S7-24, PROPOSAL, recommended A).
+     */
     public static class Accounts {
 
         private static final AtomicInteger PHONE = new AtomicInteger((int) (System.nanoTime() % 1_000_000));
 
+        /**
+         * identity's tables that point at an account, children first (V003): every one has an {@code account_id}
+         * column. Add a table here when a migration adds one that a test helper can fill.
+         */
+        static final List<String> ACCOUNT_CHILDREN = List.of("identity.refresh_token", "identity.account_link",
+                "identity.channel_preference", "identity.patient_profile");
+
+        private final Set<Long> created = ConcurrentHashMap.newKeySet();
         private final JdbcTemplate jdbc;
         private final SessionService sessions;
 
@@ -147,13 +175,37 @@ public class WebTestSupport {
         /** A new active account of this role (PATIENT, DOCTOR or ADMIN); its id. */
         public long create(String role) {
             String email = role.toLowerCase() + "-" + UUID.randomUUID() + "@test.local";
+            Long id;
             if (role.equals("ADMIN")) {
-                return jdbc.queryForObject("insert into identity.account (role, email, language)"
+                id = jdbc.queryForObject("insert into identity.account (role, email, language)"
                         + " values ('ADMIN', ?, 'fr') returning id", Long.class, email);
+            } else {
+                String phone = "+21355" + String.format("%07d", PHONE.incrementAndGet() % 10_000_000);
+                id = jdbc.queryForObject("insert into identity.account (role, email, language, first_name,"
+                        + " family_name, phone) values (?, ?, 'fr', 'Test', 'Account', ?) returning id", Long.class,
+                        role, email, phone);
             }
-            String phone = "+21355" + String.format("%07d", PHONE.incrementAndGet() % 10_000_000);
-            return jdbc.queryForObject("insert into identity.account (role, email, language, first_name, family_name,"
-                    + " phone) values (?, ?, 'fr', 'Test', 'Account', ?) returning id", Long.class, role, email, phone);
+            created.add(id);
+            return id;
+        }
+
+        /**
+         * Deletes the accounts this helper created since the last call, with their rows in
+         * {@link #ACCOUNT_CHILDREN}; the number of accounts deleted. The ids come from the database, never from
+         * input, so they are written into the statements as numbers.
+         */
+        public int deleteCreated() {
+            if (created.isEmpty()) {
+                return 0;
+            }
+            List<Long> ids = List.copyOf(created);
+            String in = ids.stream().map(String::valueOf).collect(Collectors.joining(", "));
+            for (String table : ACCOUNT_CHILDREN) {
+                jdbc.update("delete from " + table + " where account_id in (" + in + ")");
+            }
+            int deleted = jdbc.update("delete from identity.account where id in (" + in + ")");
+            created.removeAll(ids);
+            return deleted;
         }
 
         /** A session for the account: its two cookies, as the browser would send them. */

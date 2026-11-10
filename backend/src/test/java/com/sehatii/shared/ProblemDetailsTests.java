@@ -8,17 +8,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.sehatii.TestcontainersConfiguration;
+import com.sehatii.WebTestBase;
 import com.sehatii.WebTestSupport;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -29,17 +23,7 @@ import org.springframework.test.web.servlet.ResultActions;
  * on one error of each kind: Bean Validation (with the generic field codes of error codes 1.7, section 3), a coded
  * refusal, an unknown resource, a wrong method, and an unexpected failure.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class ProblemDetailsTests {
-
-    @Autowired
-    MockMvc mvc;
-
-    @Autowired
-    WebTestSupport.Accounts accounts;
+class ProblemDetailsTests extends WebTestBase {
 
     @Test
     void t9005_errorsAreRfc7807WithCodeFieldErrorsAndRequestId() throws Exception {

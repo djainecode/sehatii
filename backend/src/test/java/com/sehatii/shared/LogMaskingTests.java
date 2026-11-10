@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
-import com.sehatii.TestcontainersConfiguration;
+import com.sehatii.WebTestBase;
 import com.sehatii.WebTestSupport;
 import com.sehatii.identity.internal.domain.Account;
 import com.sehatii.identity.internal.persistence.AccountRepository;
@@ -23,20 +23,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
@@ -51,24 +44,8 @@ import org.springframework.test.web.servlet.MvcResult;
  * weren't off), and an unexpected 500 with its stack trace. Then it searches everything printed for each secret.
  * Slice 1 adds its login and OTP to this test.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
 @ExtendWith(OutputCaptureExtension.class)
-class LogMaskingTests {
-
-    @Autowired
-    MockMvc mvc;
-
-    @Autowired
-    WebTestSupport.Accounts accounts;
-
-    @Autowired
-    WebTestSupport.MutableClock clock;
-
-    @Autowired
-    JdbcTemplate jdbc;
+class LogMaskingTests extends WebTestBase {
 
     @Autowired
     SmsGateway sms;
@@ -81,11 +58,6 @@ class LogMaskingTests {
 
     @Autowired
     Environment env;
-
-    @AfterEach
-    void resetClock() {
-        clock.reset();
-    }
 
     @Test
     void t9003_logsCarryNoTokenCodePasswordOrContactData(CapturedOutput output) throws Exception {
@@ -125,14 +97,19 @@ class LogMaskingTests {
         secrets.add(smsPhone);
         secrets.add(code);
 
-        // a booking through the service, then one that skips the lock and is refused by the constraint (HTTP)
+        // a booking through the service, then one that skips the lock and is refused by the constraint (HTTP).
+        // Both commit an appointment; this test deletes them (test plan 1.1, section 5; D6).
         long doctor = ThreadLocalRandom.current().nextLong(9_003_000, 9_004_000);
-        booking.book(new BookingRequest(doctor, 1L, OfferingType.CABINET, Instant.parse("2027-06-01T09:00:00Z"), 30,
-                1L, patient, UUID.randomUUID()));
-        mvc.perform(post("/api/v1/me/t2104/overlap").param("doctorId", Long.toString(doctor + 1_000))
-                        .cookie(accounts.sessionWithCsrf(patient))
-                        .header(WebTestSupport.CSRF_HEADER, WebTestSupport.CSRF_VALUE))
-                .andExpect(status().isConflict());
+        try {
+            booking.book(new BookingRequest(doctor, 1L, OfferingType.CABINET, Instant.parse("2027-06-01T09:00:00Z"),
+                    30, 1L, patient, UUID.randomUUID()));
+            mvc.perform(post("/api/v1/me/t2104/overlap").param("doctorId", Long.toString(doctor + 1_000))
+                            .cookie(accounts.sessionWithCsrf(patient))
+                            .header(WebTestSupport.CSRF_HEADER, WebTestSupport.CSRF_VALUE))
+                    .andExpect(status().isConflict());
+        } finally {
+            jdbc.update("delete from scheduling.appointment where doctor_id in (?, ?)", doctor, doctor + 1_000);
+        }
 
         // the database refuses a duplicate email: Hibernate logs the driver's message, which must not quote it
         Throwable duplicate = catchThrowable(() -> accountRepository.saveAndFlush(

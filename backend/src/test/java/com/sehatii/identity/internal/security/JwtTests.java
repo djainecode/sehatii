@@ -4,8 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.sehatii.TestcontainersConfiguration;
-import com.sehatii.WebTestSupport;
+import com.sehatii.WebTestBase;
 import jakarta.servlet.http.Cookie;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -13,44 +12,19 @@ import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
 import java.time.Instant;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * T-9013 (S5-42 a): an access token with a wrong RS256 signature is refused with 401 NOT_AUTHENTICATED. So are a
  * token whose payload was edited after signing, and a token past its 15 minutes (S-2), measured on IF-19's clock.
  * A good token is accepted, so the refusals aren't refusing everything.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class JwtTests {
-
-    @Autowired
-    MockMvc mvc;
-
-    @Autowired
-    WebTestSupport.Accounts accounts;
-
-    @Autowired
-    WebTestSupport.MutableClock clock;
-
-    @AfterEach
-    void resetClock() {
-        clock.reset();
-    }
+class JwtTests extends WebTestBase {
 
     @Test
     void t9013_aJwtWithAWrongRs256SignatureIsRefused() throws Exception {

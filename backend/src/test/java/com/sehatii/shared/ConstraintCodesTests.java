@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.sehatii.TestcontainersConfiguration;
+import com.sehatii.WebTestBase;
 import com.sehatii.WebTestSupport;
 import com.sehatii.scheduling.internal.domain.Appointment;
 import com.sehatii.scheduling.internal.domain.OfferingType;
@@ -16,13 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * T-2104, OP-05 check 5 (migrations notes 1.3, section 8, item 6): constraint names mapped to error codes, read
@@ -38,23 +32,10 @@ import org.springframework.test.web.servlet.MockMvc;
  *   <li>A constraint nobody mapped gives no code (the handler answers 500: it's a bug).</li>
  * </ol>
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class ConstraintCodesTests {
-
-    @Autowired
-    JdbcTemplate jdbc;
+class ConstraintCodesTests extends WebTestBase {
 
     @Autowired
     AppointmentRepository appointments;
-
-    @Autowired
-    MockMvc mvc;
-
-    @Autowired
-    WebTestSupport.Accounts accounts;
 
     @Test
     void t2104_constraintNamesMapToErrorCodes_andTheNoLockPathHits23P01AsSlotTaken() throws Exception {

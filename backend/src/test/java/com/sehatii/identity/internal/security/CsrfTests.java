@@ -4,16 +4,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.sehatii.TestcontainersConfiguration;
+import com.sehatii.WebTestBase;
 import com.sehatii.WebTestSupport;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * T-9006 (NFR-SEC-03, OP-04; CV-10.3; security summary 1.2, section 9, item 1): an unsafe request without the CSRF
@@ -21,17 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * The last two cases are OP-04's real question: a valid session cookie doesn't excuse a missing CSRF header
  * (Spring's resource-server support would have exempted it, S7-17).
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class CsrfTests {
-
-    @Autowired
-    MockMvc mvc;
-
-    @Autowired
-    WebTestSupport.Accounts accounts;
+class CsrfTests extends WebTestBase {
 
     @Test
     void t9006_anUnsafeRequestWithoutTheCsrfHeaderIsRefused() throws Exception {

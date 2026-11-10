@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.sehatii.TestcontainersConfiguration;
+import com.sehatii.WebTestBase;
 import com.sehatii.WebTestSupport;
 import com.sehatii.notification.internal.sms.SimulatedSmsGateway;
 import com.sehatii.shared.DevTools.Mode;
@@ -17,12 +17,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * The simulated SMS panel (log 9.7; S5-20 A; FR-NTF-10; contract 1.1's EP-021 and EP-022; permissions 1.8; guide
@@ -36,22 +31,9 @@ import org.springframework.test.web.servlet.MockMvc;
  * The three profiles' modes are switched on the shared context through {@code WebTestSupport.MutableDevTools}: OFF
  * (test and any other profile), OPEN (dev), ADMIN (demo).
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class SimulatedSmsPanelTests {
+class SimulatedSmsPanelTests extends WebTestBase {
 
     private static final String PATH = "/api/v1/dev/sms-messages";
-
-    @Autowired
-    MockMvc mvc;
-
-    @Autowired
-    WebTestSupport.Accounts accounts;
-
-    @Autowired
-    WebTestSupport.MutableDevTools devTools;
 
     @Autowired
     SmsGateway sms;
@@ -64,9 +46,9 @@ class SimulatedSmsPanelTests {
         panel.clear();
     }
 
+    /** The mode goes back to OFF in {@code WebTestBase}; the panel is this class's to empty. */
     @AfterEach
-    void resetMode() {
-        devTools.reset();
+    void emptyPanelAfter() {
         panel.clear();
     }
 
