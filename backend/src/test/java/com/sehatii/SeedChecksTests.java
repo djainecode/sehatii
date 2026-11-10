@@ -5,28 +5,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
 
 /**
  * The reference-data seed check (work-plan 1.2, section 4, "Reference-data seed check"; FR-SEED-01; S7-20,
  * PROPOSAL, recommended A; guide section 19.1): spike 1.1's checks 1 to 6, T-2201 to T-2206, moved into the skeleton
  * as JUnit tests on PostgreSQL 17, with the spike's own numbers ({@code spike-checks.sql} and
  * {@code spike-result.txt}). They read what V009 to V011 seeded, so a change to a seed CSV that changes a count
- * fails here first. The other 35 spike checks (T-2207 to T-2241) move in with D6's test setup.
+ * fails here first. The other 35 spike checks (T-2207 to T-2241) are {@link SpikeChecksTests} since D6.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class SeedChecksTests {
-
-    @Autowired
-    JdbcTemplate jdbc;
+class SeedChecksTests extends WebTestBase {
 
     private int count(String sql) {
         Integer n = jdbc.queryForObject(sql, Integer.class);

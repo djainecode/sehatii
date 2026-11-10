@@ -12,11 +12,8 @@ import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.test.context.ActiveProfiles;
 
 /**
  * The skeleton starts on PostgreSQL 17 with every migration applied (guide section 4).
@@ -25,22 +22,23 @@ import org.springframework.test.context.ActiveProfiles;
  * item 10) is checked here, with every later migration too (V014 since D2), so the list below grows with each
  * migration; "and refuses a checksum mismatch" (item 4) is OP-05 check 6, the second method (D4, guide section 20).
  */
-@SpringBootTest
-@ActiveProfiles("test")
-@Import(TestcontainersConfiguration.class)
-class SehatiiApplicationTests {
+class SehatiiApplicationTests extends DatabaseTestBase {
 
     /** The highest migration number in src/main/resources/db/migration: V014 since D2. */
     static final int LAST_MIGRATION = 14;
-
-    @Autowired
-    JdbcTemplate jdbc;
 
     @Autowired
     Flyway flyway;
 
     @Autowired
     DataSource dataSource;
+
+    /** D6 (guide section 28): this context uses the run's one container, the one the web context uses too. */
+    @Test
+    void theDatabaseIsTheRunsOneContainer() {
+        assertThat(((HikariDataSource) dataSource).getJdbcUrl())
+                .isEqualTo(TestcontainersConfiguration.postgres().getJdbcUrl());
+    }
 
     @Test
     void t2102_flywayAppliesEveryMigrationOnPostgres17() {

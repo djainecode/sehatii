@@ -5,34 +5,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.sehatii.TestcontainersConfiguration;
+import com.sehatii.WebTestBase;
 import com.sehatii.WebTestSupport;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockCookie;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
  * T-9007 (NFR-SEC-03; S-4; CV-10.1): the cookies are httpOnly (except {@code XSRF-TOKEN}, which the app must read),
  * SameSite Lax, Secure under HTTPS and only then, with CV-10.1's paths and lifetimes.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class CookieTests {
-
-    @Autowired
-    MockMvc mvc;
-
-    @Autowired
-    WebTestSupport.Accounts accounts;
+class CookieTests extends WebTestBase {
 
     @Test
     void t9007_cookiesAreHttpOnlySameSiteLaxAndSecureUnderHttps() throws Exception {

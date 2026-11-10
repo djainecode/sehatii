@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.sehatii.TestcontainersConfiguration;
+import com.sehatii.WebTestBase;
 import com.sehatii.WebTestSupport;
 import com.sehatii.identity.internal.application.SessionService;
 import com.sehatii.identity.internal.application.SessionService.Outcome;
@@ -23,15 +23,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
@@ -40,31 +34,13 @@ import org.springframework.test.web.servlet.MvcResult;
  * out. The same token presented after the grace is reuse: the whole family is revoked. Then EP-004 over HTTP,
  * including its 401, plan 1.8's "one sample endpoint returns the standard error format".
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class RefreshRotationTests {
+class RefreshRotationTests extends WebTestBase {
 
     @Autowired
     SessionService sessions;
 
     @Autowired
     RefreshTokenRepository refreshTokens;
-
-    @Autowired
-    WebTestSupport.Accounts accounts;
-
-    @Autowired
-    WebTestSupport.MutableClock clock;
-
-    @Autowired
-    MockMvc mvc;
-
-    @AfterEach
-    void resetClock() {
-        clock.reset();
-    }
 
     @Test
     void t2012_twoTabsRefreshAtOnce_oneRotatesTheOtherGetsASibling_laterReuseRevokesTheFamily() throws Exception {

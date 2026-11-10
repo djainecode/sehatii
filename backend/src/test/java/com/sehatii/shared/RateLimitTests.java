@@ -5,17 +5,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.sehatii.TestcontainersConfiguration;
-import com.sehatii.WebTestSupport;
+import com.sehatii.WebTestBase;
 import jakarta.servlet.http.Cookie;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
@@ -24,17 +17,7 @@ import org.springframework.test.web.servlet.MvcResult;
  * login limit (5 per minute per key), because login itself is slice 1's. The per-endpoint cases (login, OTP, guest
  * booking, search, reset, application) come with their slices: CN-8 candidate C8-06.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class RateLimitTests {
-
-    @Autowired
-    MockMvc mvc;
-
-    @Autowired
-    WebTestSupport.Accounts accounts;
+class RateLimitTests extends WebTestBase {
 
     @Test
     void t9004_aRequestOverItsLimitAnswers429WithRetryAfter() throws Exception {

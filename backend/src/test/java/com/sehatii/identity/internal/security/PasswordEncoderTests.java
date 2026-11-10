@@ -2,26 +2,17 @@ package com.sehatii.identity.internal.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.sehatii.TestcontainersConfiguration;
-import com.sehatii.WebTestSupport;
+import com.sehatii.WebTestBase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.ActiveProfiles;
 
 /**
  * T-9008 (NFR-SEC-01; S5-42 b; log 16.1): passwords are hashed with bcrypt at strength 12. The hash's cost field
  * says 12, and the hash verifies the password and nothing else.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class PasswordEncoderTests {
+class PasswordEncoderTests extends WebTestBase {
 
     @Autowired
     PasswordEncoder encoder;

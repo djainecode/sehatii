@@ -8,20 +8,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.sehatii.TestcontainersConfiguration;
-import com.sehatii.WebTestSupport;
+import com.sehatii.WebTestBase;
 import com.sehatii.identity.internal.domain.Role;
 import com.sehatii.identity.internal.persistence.AccountRepository;
 import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
@@ -34,14 +29,7 @@ import org.springframework.transaction.PlatformTransactionManager;
  * throwaway values ({@code admin@test.local}). The others are unit cases on {@link FirstAdmin} with mocks, for the
  * branches a running application can't reach twice: no admin and a missing or invalid value.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class FirstAdminTests {
-
-    @Autowired
-    JdbcTemplate jdbc;
+class FirstAdminTests extends WebTestBase {
 
     @Autowired
     PasswordEncoder passwords;

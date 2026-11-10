@@ -18,11 +18,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
 
 /**
  * T-2101, OP-05 check 2 (migrations notes 1.3, section 8, item 3; work-plan 1.2's step 7 risk order, item 2;
@@ -31,19 +27,13 @@ import org.springframework.test.context.ActiveProfiles;
  * check. The round trips then show the mappings also read and write what the columns hold, which {@code validate}
  * alone doesn't prove. Each slice runs {@code validate} on its own entities as they arrive.
  */
-@SpringBootTest
-@ActiveProfiles("test")
-@Import(TestcontainersConfiguration.class)
-class HibernateValidateTests {
+class HibernateValidateTests extends DatabaseTestBase {
 
     @Autowired
     Environment env;
 
     @Autowired
     EntityManagerFactory emf;
-
-    @Autowired
-    JdbcTemplate jdbc;
 
     @Autowired
     RefreshTokenRepository refreshTokens;

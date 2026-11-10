@@ -3,22 +3,16 @@ package com.sehatii.shared;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import com.sehatii.TestcontainersConfiguration;
+import com.sehatii.WebTestBase;
 import com.sehatii.WebTestSupport;
 import com.sehatii.shared.internal.EventResubmissionJob;
 import java.time.Duration;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.modulith.events.IncompleteEventPublications;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -36,11 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 10 minutes, then resubmits it once IF-19's clock has moved 11 minutes. The test shares the web tests' context
  * ({@code WebTestSupport}: the movable clock and this listener), so it no longer starts a container of its own.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
-class EventPublicationTests {
+class EventPublicationTests extends WebTestBase {
 
     @Autowired
     ApplicationEventPublisher events;
@@ -55,21 +45,10 @@ class EventPublicationTests {
     FlakyListener listener;
 
     @Autowired
-    JdbcTemplate jdbc;
-
-    @Autowired
     Environment env;
 
     @Autowired
     EventResubmissionJob jb09;
-
-    @Autowired
-    WebTestSupport.MutableClock clock;
-
-    @AfterEach
-    void resetClock() {
-        clock.reset();
-    }
 
     @Test
     void t2103_anEventSurvivesAFailedListenerAndIsRedelivered() {
@@ -85,7 +64,19 @@ class EventPublicationTests {
 
         UUID id = UUID.randomUUID();
         String like = "%" + id + "%";
+        UUID second = UUID.randomUUID();
+        String likeSecond = "%" + second + "%";
+        try {
+            publishFailAndRedeliver(id, like, second, likeSecond);
+        } finally {
+            // a failed run would leave incomplete publications behind, and the other test context resubmits
+            // outstanding publications when it starts (republish-outstanding-events-on-restart): delete them (D6)
+            jdbc.update("delete from public.event_publication where serialized_event like ? or serialized_event like ?",
+                    like, likeSecond);
+        }
+    }
 
+    private void publishFailAndRedeliver(UUID id, String like, UUID second, String likeSecond) {
         // published in a transaction: the registry stores it with the commit
         transactions.executeWithoutResult(status -> events.publishEvent(new SkeletonCheckEvent(id)));
 
@@ -105,8 +96,6 @@ class EventPublicationTests {
 
         // JB-09 (S7-14 B; D4): a listener that fails while the application keeps running. No restart this time:
         // the job resubmits FAILED publications older than 10 minutes, measured on the application's clock.
-        UUID second = UUID.randomUUID();
-        String likeSecond = "%" + second + "%";
         transactions.executeWithoutResult(status -> events.publishEvent(new SkeletonCheckEvent(second)));
         await().atMost(Duration.ofSeconds(15)).until(() -> listener.attempts(second) == 1);
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> assertThat(jdbc.queryForObject(
