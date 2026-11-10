@@ -1,0 +1,86 @@
+# Sehatii · backend CI (guide section 5; log 17.6, TC-10, NFR-TST-01; plan row P-10: on every pull request).
+#
+# The filter on backend/** is a job condition, not a workflow-level "paths:" filter. With "paths:", a pull
+# request that touches only frontend/ never starts this workflow, so a required "backend" check would wait
+# forever and block the frontend lead's merge. Here the workflow always starts, the "changes" job looks at the
+# changed files, and "backend" runs only when they include backend/**, the contract (docs/03-api/openapi.yaml,
+# which the contract check T-9001 reads) or this file. A skipped job satisfies a required check.
+#
+# D1 runs: build, unit and integration tests on Testcontainers (Docker is on GitHub's Ubuntu runners).
+# Later deliveries add to the same "mvnw verify": the 20-thread test (T-3100, D2), Modulith's verification (T-9002,
+# D3, after the security foundation), the contract check (T-9001, D5), and the 41 spike checks (T-2201 to T-2241, D6).
+name: backend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: Did backend files change?
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then base="$PR_BASE"; else base="$PUSH_BEFORE"; fi
+          if [ "$EVENT" = "workflow_dispatch" ] || [ -z "$base" ] \
+             || [ "$base" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "No usable base commit: run the backend job."
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$base" HEAD | grep -E '^(backend/|docs/03-api/openapi\.yaml$|\.github/workflows/backend\.yml$)'; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No backend file changed."
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  backend:
+    name: backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Make the wrapper executable (in case Git lost the bit on Windows)
+        run: chmod +x mvnw
+      - name: Build and test
+        run: ./mvnw -B -ntp verify
+      - name: Keep the test reports when something fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: backend/target/surefire-reports/
+          if-no-files-found: ignore

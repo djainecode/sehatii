@@ -1,0 +1,67 @@
+# Sehatii · Docker Compose (guide section 3; plan 1.8 step 7; log 17.6; S7-02).
+#   dev:  docker compose up -d            -> PostgreSQL 17 and Mailpit; the backend runs from mvnw
+#   demo: docker compose --profile demo up -d --build   -> the same, plus the backend in a container
+# Port 5433 is the database port everywhere: on your machine, inside the Compose network, in the profiles and
+# in the README (PostgreSQL itself listens on 5433, so no URL ever says 5432).
+# Variables come from backend/.env, which Compose reads for ${...} and the dev profile imports (S7-03).
+# The project name is the skeleton's own, so no other Compose project on your machine (the step 5 spike, an old
+# experiment) shares it: "docker compose down" here never touches their containers or volumes (guide 3.1).
+name: sehatii-skeleton
+
+services:
+  postgres:
+    image: postgres:17
+    command: ["postgres", "-p", "5433"]
+    environment:
+      POSTGRES_DB: sehatii
+      POSTGRES_USER: sehatii
+      POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?no backend/.env - run java scripts/GenerateDevSecrets.java}
+      PGPORT: "5433"
+    ports:
+      - "5433:5433"
+    volumes:
+      - sehatii-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sehatii -d sehatii -p 5433"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    # Pinned to the version D1's run pulled (d1-result.txt: "/mailpit v1.33.0").
+    image: axllent/mailpit:v1.33.0
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  backend:
+    profiles: ["demo"]
+    build: .
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5433/sehatii
+      SPRING_DATASOURCE_USERNAME: sehatii
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?no backend/.env - run java scripts/GenerateDevSecrets.java}
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: "1025"
+      # The RS256 keys (S5-42): from backend/.env, where each PEM is one line with \n escapes; the backend reads the
+      # escapes as line breaks. Empty when unset, and then the backend stops at startup with a clear message.
+      SEHATII_JWT_PRIVATE_KEY: ${SEHATII_JWT_PRIVATE_KEY:-}
+      SEHATII_JWT_PUBLIC_KEY: ${SEHATII_JWT_PUBLIC_KEY:-}
+      # The first admin (AC-07, CN7-12): the demo takes both from the environment (backend/.env or the shell).
+      # Empty when unset, so "docker compose up" for dev never needs them; from D4 on the backend itself refuses
+      # to start with a clear message if no admin exists and either is blank.
+      SEHATII_FIRST_ADMIN_EMAIL: ${SEHATII_FIRST_ADMIN_EMAIL:-}
+      SEHATII_FIRST_ADMIN_PASSWORD: ${SEHATII_FIRST_ADMIN_PASSWORD:-}
+    ports:
+      # Loopback only (S7-18, guide section 21): the reverse proxy on the laptop reaches the backend, and nothing on
+      # the network does, so the forwarded headers the demo profile trusts can only come from the laptop itself.
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+volumes:
+  sehatii-pgdata:

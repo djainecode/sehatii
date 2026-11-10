@@ -1,0 +1,101 @@
+# Sehatii backend, settings shared by every profile (guide section 3; work-plan 1.2 section 4, row "Docker Compose,
+# profiles dev, test and demo, environment variables"). Profiles: dev (your machine), test (the automated tests),
+# demo (the laptop demo, log 17.6). Secrets only come from the environment (log 16.6, S5-42 c, security summary
+# 1.2 section 6): in dev from backend/.env, which application-dev.yml imports (S7-03); in demo from Compose.
+spring:
+  application:
+    name: sehatii-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/sehatii}
+    username: ${SPRING_DATASOURCE_USERNAME:sehatii}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    hikari:
+      data-source-properties:
+        # pgjdbc 42.7.13: an exception's message keeps PostgreSQL's error but drops its DETAIL line, which quotes
+        # the row's values ("Key (lower(email))=(...) already exists"). Log 16.9 and T-9003: no personal data in
+        # logs, and a stack trace is logged as it is. The constraint name still comes through (ViolatedConstraint
+        # reads ServerErrorMessage's own field), so T-2104 is unaffected.
+        "[logServerErrorDetail]": false
+  jpa:
+    open-in-view: false
+    hibernate:
+      # OP-05 check 2 (T-2101): Hibernate 7.4.5 checks every mapped entity against the schema at startup.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    # V001 creates the module schemas; the history table stays in public, Flyway's default (S5-14), as in the
+    # spike. Validate-on-migrate stays on (Boot's default): a changed migration stops the start (OP-05 check 6).
+    locations: classpath:db/migration
+  mail:
+    host: ${SPRING_MAIL_HOST:localhost}
+    port: ${SPRING_MAIL_PORT:1025}
+  task:
+    scheduling:
+      # S5-41: a pool of 3, so a daily cleanup doesn't hold up the dispatcher (guide section 18).
+      pool:
+        size: 3
+  modulith:
+    moments:
+      # Off (D4 v1.1, guide 18.1). spring-modulith-starter-core brings Spring Modulith Moments, whose
+      # auto-configuration carries @EnableScheduling and publishes hourly and daily "time passed" events. Nothing in
+      # Sehatii uses them (IF-19 is the time source, S5-41 the scheduler), and their @EnableScheduling turned the
+      # scheduler on in every profile, the test profile included, behind sehatii.scheduling.enabled's back.
+      enabled: false
+    # OP-05 check 1 (guide section 7; S7-04 A; log 9.6; job catalog 1.1 section 5). Names read from Spring
+    # Modulith 2.1.1's sources at tag 2.1.1 (PersistentApplicationEventMulticaster, JdbcConfigurationProperties).
+    events:
+      # Incomplete publications are submitted again when the application starts (default false).
+      republish-outstanding-events-on-restart: true
+      # S5-19 g: completed publications are removed at completion, by Modulith's own setting (default update).
+      completion-mode: delete
+      jdbc:
+        # V014 creates the table (S7-04 A): Modulith's own initializer stays off (its default, stated here).
+        schema-initialization:
+          enabled: false
+        # The table lives in public (S5-14); stated so the table name never depends on the search path.
+        schema: public
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+sehatii:
+  # RS256 keys (S5-42 a and c; identity.internal.security.JwtConfiguration): from backend/.env in dev, from the
+  # environment in the demo. No default: startup stops with a clear message if either is missing. Only the test
+  # profile generates a throwaway pair in memory (application-test.yml).
+  jwt:
+    private-key: ${SEHATII_JWT_PRIVATE_KEY:}
+    public-key: ${SEHATII_JWT_PUBLIC_KEY:}
+  # The first admin (AC-07 in state diagrams 1.3; security summary 1.2; log 11.4, FR-ADM-06; CN7-12). Created at
+  # startup, set up, only if no account with role ADMIN exists; no link, no EV-06, no email. Read from D4 on. Here
+  # there is no default: the dev and test profiles carry throwaway values, and the demo profile and any real
+  # environment take both from the environment. If no admin exists and either is blank, startup fails (D4).
+  # (The zone is a constant in code, IF-19's Clock.ZONE, as scheduling note 1.1 section 1 says; not a property.)
+  first-admin:
+    email: ${SEHATII_FIRST_ADMIN_EMAIL:}
+    password: ${SEHATII_FIRST_ADMIN_PASSWORD:}
+  # The developer tools under /api/v1/dev/** (log 9.7; permissions 1.8, EP-021 and EP-022; guide section 17.3):
+  # OFF here and in test (404), OPEN in dev (anyone), ADMIN in the demo (SIMULATED_SMS_VIEW).
+  dev-tools: "OFF"
+  sms:
+    # Log 9.7: the one log line with an SMS's text exists in the development profile only (application-dev.yml).
+    log-text: false
+  mail:
+    # The sender of every email (a configuration value; the support address of the platform settings is another
+    # thing, IF-12). Mailpit accepts any sender.
+    from: ${SEHATII_MAIL_FROM:Sehatii <no-reply@sehatii.local>}
+  scheduling:
+    # The scheduler foundation (S5-41); false in the test profile, where job tests call the jobs themselves.
+    enabled: true

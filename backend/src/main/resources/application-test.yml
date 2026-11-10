@@ -1,0 +1,26 @@
+# test: the automated tests. The database is Testcontainers' postgres:17 (log 16.11, test plan 1.1 section 5),
+# wired by @ServiceConnection, never the Compose database on 5433. Nothing here may need a real secret.
+management:
+  health:
+    mail:
+      enabled: false
+
+sehatii:
+  # A fresh RS256 pair in memory for each test run (JwtConfiguration), so CI needs no key and no secret.
+  jwt:
+    ephemeral-keys: true
+  # Throwaway first admin for the tests (CN7-12, security summary 1.2 section 6), so CI starts with no secret.
+  # Fake data only (test plan 1.1 section 6: emails @test.local). T-1203 (D4) reads these.
+  first-admin:
+    email: ${SEHATII_FIRST_ADMIN_EMAIL:admin@test.local}
+    password: ${SEHATII_FIRST_ADMIN_PASSWORD:test-only-admin-password}
+  # Job tests call the jobs themselves with the clock they set; nothing runs on a schedule in a test (guide 18).
+  scheduling:
+    enabled: false
+
+logging:
+  structured:
+    format:
+      # S7-09 A: structured JSON outside dev (Boot 4.1.1's Elastic Common Schema format; the MDC, the request id
+      # included, comes out as fields). T-9003 reads it.
+      console: ecs

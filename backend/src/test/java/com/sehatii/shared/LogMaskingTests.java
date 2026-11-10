@@ -1,0 +1,165 @@
+package com.sehatii.shared;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.sehatii.TestcontainersConfiguration;
+import com.sehatii.WebTestSupport;
+import com.sehatii.identity.internal.domain.Account;
+import com.sehatii.identity.internal.persistence.AccountRepository;
+import com.sehatii.identity.internal.security.SessionCookies;
+import com.sehatii.scheduling.internal.application.BookingRequest;
+import com.sehatii.scheduling.internal.application.BookingService;
+import com.sehatii.scheduling.internal.domain.OfferingType;
+import jakarta.servlet.http.Cookie;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.env.Environment;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+/**
+ * T-9003 (NFR-LOG-01, NFR-SEC-06; log 16.6, 16.9; security summary 1.2, section 9, item 5; S7-09 A; guide
+ * section 16): outside the development profile, the logs carry no token, OTP, password or contact data, and they are
+ * structured JSON with the request id.
+ *
+ * <p>Security summary 1.2 asks for "a login, an OTP and a booking". Login and the OTP are slice 1's, so step 7 runs
+ * what exists (CN-8 candidate C8-06): a session started and refreshed, a refresh token replayed (the reuse warning),
+ * a simulated SMS holding a code, a booking, a booking refused by the exclusion constraint without the lock, a
+ * duplicate email refused by the database (whose PostgreSQL message would quote the email, if the driver's detail
+ * weren't off), and an unexpected 500 with its stack trace. Then it searches everything printed for each secret.
+ * Slice 1 adds its login and OTP to this test.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Import({ TestcontainersConfiguration.class, WebTestSupport.class })
+@ExtendWith(OutputCaptureExtension.class)
+class LogMaskingTests {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    WebTestSupport.Accounts accounts;
+
+    @Autowired
+    WebTestSupport.MutableClock clock;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    SmsGateway sms;
+
+    @Autowired
+    BookingService booking;
+
+    @Autowired
+    AccountRepository accountRepository;
+
+    @Autowired
+    Environment env;
+
+    @AfterEach
+    void resetClock() {
+        clock.reset();
+    }
+
+    @Test
+    void t9003_logsCarryNoTokenCodePasswordOrContactData(CapturedOutput output) throws Exception {
+        assertThat(env.getProperty("logging.structured.format.console")).as("S7-09 A: JSON outside dev").isEqualTo("ecs");
+        assertThat(env.getProperty("sehatii.sms.log-text", Boolean.class)).as("log 9.7: dev only").isFalse();
+
+        long patient = accounts.create("PATIENT");
+        Map<String, Object> contact = jdbc.queryForMap("select email, phone from identity.account where id = ?", patient);
+        String email = (String) contact.get("email");
+        String phone = (String) contact.get("phone");
+        List<String> secrets = new ArrayList<>(List.of(email, email.toUpperCase(), phone, phone.substring(4),
+                "test-only-admin-password"));
+
+        // a session, then a refresh over HTTP: the tokens travel only in cookies
+        Cookie[] session = accounts.session(patient);
+        secrets.add(session[0].getValue());
+        secrets.add(session[1].getValue());
+        MvcResult refreshed = mvc.perform(post("/api/v1/auth/refresh").cookie(session[1], WebTestSupport.csrfCookie())
+                        .header(WebTestSupport.CSRF_HEADER, WebTestSupport.CSRF_VALUE))
+                .andExpect(status().isNoContent()).andReturn();
+        for (String name : List.of(SessionCookies.ACCESS, SessionCookies.REFRESH)) {
+            secrets.add(refreshed.getResponse().getCookie(name).getValue());
+        }
+
+        // the same refresh token 31 seconds later: reuse, the family is revoked and a warning is logged in a request
+        clock.advance(Duration.ofSeconds(31));
+        MvcResult reuse = mvc.perform(post("/api/v1/auth/refresh").cookie(session[1], WebTestSupport.csrfCookie())
+                        .header(WebTestSupport.CSRF_HEADER, WebTestSupport.CSRF_VALUE))
+                .andExpect(status().isUnauthorized()).andReturn();
+        String reuseRequestId = reuse.getResponse().getHeader(RequestId.HEADER);
+        clock.reset();
+
+        // a simulated SMS with a code: outside dev, only its id and length are logged
+        String smsPhone = "+2135509" + String.format("%05d", ThreadLocalRandom.current().nextInt(100_000));
+        String code = String.format("%06d", ThreadLocalRandom.current().nextInt(1_000_000));
+        sms.send(smsPhone, "Sehatii: your code is " + code + ". It expires in 5 minutes.");
+        secrets.add(smsPhone);
+        secrets.add(code);
+
+        // a booking through the service, then one that skips the lock and is refused by the constraint (HTTP)
+        long doctor = ThreadLocalRandom.current().nextLong(9_003_000, 9_004_000);
+        booking.book(new BookingRequest(doctor, 1L, OfferingType.CABINET, Instant.parse("2027-06-01T09:00:00Z"), 30,
+                1L, patient, UUID.randomUUID()));
+        mvc.perform(post("/api/v1/me/t2104/overlap").param("doctorId", Long.toString(doctor + 1_000))
+                        .cookie(accounts.sessionWithCsrf(patient))
+                        .header(WebTestSupport.CSRF_HEADER, WebTestSupport.CSRF_VALUE))
+                .andExpect(status().isConflict());
+
+        // the database refuses a duplicate email: Hibernate logs the driver's message, which must not quote it
+        Throwable duplicate = catchThrowable(() -> accountRepository.saveAndFlush(
+                Account.firstAdmin(email.toUpperCase(), "x", "en", Instant.now())));
+        assertThat(duplicate).isInstanceOf(DataIntegrityViolationException.class);
+
+        // an unexpected failure: a stack trace goes to the log, with the request id
+        MvcResult boom = mvc.perform(get("/api/v1/me/t-boom").cookie(accounts.accessOnly(patient)))
+                .andExpect(status().isInternalServerError()).andReturn();
+        String boomRequestId = boom.getResponse().getHeader(RequestId.HEADER);
+
+        String all = output.getAll();
+        for (String secret : secrets) {
+            assertThat(all).as("a token, code, password or contact value in the log").doesNotContain(secret);
+        }
+        assertThat(all).as("PostgreSQL's DETAIL line quotes row values").doesNotContain("Detail: Key");
+
+        // structured: every log line is one JSON object, and the lines logged inside a request carry its id
+        List<String> logLines = all.lines().filter(line -> line.startsWith("{\"@timestamp\"")).toList();
+        assertThat(logLines).as("JSON log lines (ECS)").isNotEmpty();
+        for (String line : logLines) {
+            assertThat((Object) JsonPath.read(line, "$['@timestamp']")).isNotNull();
+        }
+        assertThat(logLines).anySatisfy(line -> assertThat(line).contains("Simulated SMS").contains("stored"));
+        assertThat(logLines).anySatisfy(line -> assertThat(line).contains("Refresh token reuse")
+                .contains("\"requestId\":\"" + reuseRequestId + "\""));
+        assertThat(logLines).anySatisfy(line -> assertThat(line).contains("Unexpected error")
+                .contains("\"requestId\":\"" + boomRequestId + "\""));
+    }
+}
