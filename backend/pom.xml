@@ -29,10 +29,14 @@
         <spring-modulith.version>2.1.1</spring-modulith.version>
         <springdoc.version>3.2.0</springdoc.version>
         <!-- Not managed by Boot. 8.20.0 is the release on Maven Central that D1's run resolved (the README's 8.23.0
-             isn't on Central). Every pin here is checked on Central by tools/step7-d2_v1.0/check-pins.ps1. -->
+             isn't on Central). Every pin here is checked on Central by check-pins.ps1 (tools/step7-d2_v1.0/ and later). -->
         <bucket4j.version>8.20.0</bucket4j.version>
         <!-- Pinned (log 4.8, BR-03). Its Algerian mobile metadata is the rule's second half. -->
         <libphonenumber.version>9.0.42</libphonenumber.version>
+        <!-- The contract check's diff library (T-9001; S7-07 A), test scope only. D1's contract-diff check read
+             contract 1.1 with it. Spring Modulith stays at 2.1.1 (S7-21 B): 2.1.2 fixes GH-1942 but is built
+             against Boot 4.1.2, so it moves when Boot does. -->
+        <openapi-diff.version>2.1.7</openapi-diff.version>
     </properties>
 
     <dependencyManagement>
@@ -162,6 +166,32 @@
             <groupId>org.springframework.modulith</groupId>
             <artifactId>spring-modulith-starter-test</artifactId>
             <scope>test</scope>
+        </dependency>
+        <!-- The contract check (T-9001; S7-07 A; S7-23, guide section 23). openapi-diff brings swagger-parser, which
+             depends on the javax variants of io.swagger.core.v3 (swagger-core, swagger-models, swagger-annotations).
+             springdoc 3.2.0 already brings the Jakarta variants of the same packages, and two copies of one package
+             on the test classpath could break springdoc in every @SpringBootTest. So the javax ones are excluded,
+             and swagger-parser runs on springdoc's Jakarta copies (same package names, 2.2.x). The evidence script
+             checks that no javax swagger-core artifact is left in the tree. -->
+        <dependency>
+            <groupId>org.openapitools.openapidiff</groupId>
+            <artifactId>openapi-diff-core</artifactId>
+            <version>${openapi-diff.version}</version>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-core</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-models</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>io.swagger.core.v3</groupId>
+                    <artifactId>swagger-annotations</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
     </dependencies>
 

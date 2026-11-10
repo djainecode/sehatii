@@ -1,26 +1,111 @@
 # Sehatii
 
-Sehatii is a web platform where patients in Algeria find private practitioners and book a consultation in person, by video or at home.
+Sehatii is an online platform for booking medical consultations with private practitioners in Algeria: in person, by video or at home, by appointment or with a queue ticket. This repository holds the code: a Spring Boot backend (a modular monolith on PostgreSQL), the React frontend, and the smart-search assistant.
 
-This repository holds the code.
+## What's in this repository
 
-| Folder | What it holds | Who works in it |
+| Folder | What |
+|---|---|
+| `backend/` | Java 21, Spring Boot 4.1, PostgreSQL 17, Flyway, Spring Modulith. Modules: `identity`, `practitioner`, `scheduling`, `search`, `notification`, `directory`, `audit`, and the shared kernel `shared` |
+| `docs/03-api/openapi.yaml` | The API contract (OpenAPI 3.1). The backend is checked against it on every pull request, and the frontend generates its types and its mock server from it. It's a copy: never edit it here. A new version arrives as a pull request that replaces the whole file |
+| `.github/workflows/` | CI on GitHub Actions |
+| `frontend/`, `search-assistant/` | Each comes with its own README when it lands |
+
+## Before you start
+
+| | Windows 10 or 11 | Linux |
 |---|---|---|
-| `backend/` | The Spring Boot modular monolith (Java 21, Maven), with its Flyway migrations and tests | Djaine |
-| `frontend/` | The React and TypeScript app (Vite, Mantine) | The frontend team |
-| `search-assistant/` | The search assistant service | The assistant's developer |
-| `docs/03-api/` | The API contract, `openapi.yaml`. The backend implements it and the frontend generates its types and runs its mock from it | Read by everyone, changed only by Djaine |
+| Git | Git for Windows | `git` from your distribution |
+| JDK 21 | Eclipse Temurin 21 (`winget install EclipseAdoptium.Temurin.21.JDK`) | Temurin 21 or OpenJDK 21 |
+| Docker | Docker Desktop, running | Docker Engine with the Compose plugin (`docker compose version` must work), and your user in the `docker` group |
 
-The `backend/`, `frontend/` and `search-assistant/` folders appear with their first pull request. Each one gets its own README explaining how to run it.
+You don't need Maven: the project carries its own wrapper (`mvnw`, `mvnw.cmd`), which downloads the right Maven the first time. Four ports must be free: **5433** (PostgreSQL), **8080** (the backend), **1025** and **8025** (Mailpit, the mail catcher).
 
-## Rules
+The first run downloads Maven, the libraries and the Docker images, so give it a few minutes. Later runs start in under a minute.
 
-- **`main` is protected.** Every change arrives through a pull request, and a pull request merges only when CI passes.
-- **Branches** are short-lived and named `feature/<n>-<name>`, where `<n>` is the board issue's number.
-- **Pull requests** are squash-merged. Frontend pull requests are reviewed by the frontend lead, and the lead's own by another frontend developer.
-- **`docs/03-api/openapi.yaml`** is generated. Never edit it by hand. If something in it looks wrong, tell Djaine.
-- **Never commit** secrets, `.env` files with real values, keys, or real people's data.
+## Run the backend
 
-## The contract
+Every command runs from `backend/`.
 
-`docs/03-api/openapi.yaml` is version 1.1 of the API contract. When it changes, the new version replaces this file in its own pull request, and the frontend regenerates its types.
+**Windows (PowerShell)**
+
+```powershell
+git clone https://github.com/djainecode/sehatii.git
+cd sehatii\backend
+java scripts\GenerateDevSecrets.java     # writes backend\.env once: database password, token keys
+docker compose up -d                     # PostgreSQL 17 on 5433, Mailpit on 1025 and 8025
+.\mvnw.cmd spring-boot:run               # the backend on 8080, in the dev profile
+```
+
+**Linux (bash)**
+
+```bash
+git clone https://github.com/djainecode/sehatii.git
+cd sehatii/backend
+java scripts/GenerateDevSecrets.java     # writes backend/.env once: database password, token keys
+docker compose up -d                     # PostgreSQL 17 on 5433, Mailpit on 1025 and 8025
+./mvnw spring-boot:run                   # the backend on 8080, in the dev profile
+```
+
+When the log says `Started SehatiiApplication`, these answer:
+
+| URL | What |
+|---|---|
+| http://localhost:8080/actuator/health | `{"status":"UP"}` |
+| http://localhost:8080/swagger-ui.html | Swagger UI: the API the running code exposes |
+| http://localhost:8080/v3/api-docs | The same as JSON |
+| http://localhost:8025 | Mailpit: every email the backend sends in dev lands here |
+| http://localhost:8080/api/v1/dev/sms-messages | The simulated SMS panel's data (dev and demo only): every SMS the backend "sends", newest first. In dev each SMS is also one line in the backend's log |
+
+At its first start on an empty database, the dev profile creates an admin account, `admin@dev.local` with the password `dev-only-admin-password`. It exists only in your local database. To use your own instead, set `SEHATII_FIRST_ADMIN_EMAIL` and `SEHATII_FIRST_ADMIN_PASSWORD` in `backend/.env` before the first start.
+
+Stop the backend with Ctrl+C. `docker compose stop` stops the database and Mailpit and keeps the data. `docker compose down -v` deletes this project's database, and only this project's: the Compose project is called `sehatii-skeleton`. The next start then rebuilds the database from the migrations.
+
+## Run the tests
+
+```powershell
+.\mvnw.cmd verify        # Windows
+```
+
+```bash
+./mvnw verify            # Linux
+```
+
+Docker must be running. The tests start their own PostgreSQL 17 and Mailpit containers (Testcontainers), separate from the ones above, so your dev data is never touched. `verify` runs everything CI runs:
+- the unit, integration, database, concurrency, API, permission and job tests;
+- Spring Modulith's check that no module reaches into another's internals;
+- the **contract check**: every operation the backend exposes must match `docs/03-api/openapi.yaml`, and every operation listed in `backend/src/test/resources/contract/expected-operations.txt` must be exposed. Its report is in `backend/target/contract-check/report.txt`.
+
+It takes about two minutes.
+
+## The demo profile
+
+The demo runs the backend in a container next to the database, with JSON logs and the SMS panel behind the admin login:
+
+```powershell
+.\mvnw.cmd -B package -DskipTests
+docker compose --profile demo up -d --build
+```
+
+On Linux, use `./mvnw` instead of `.\mvnw.cmd`. Before the demo's first start on an empty database, set `SEHATII_FIRST_ADMIN_EMAIL` and `SEHATII_FIRST_ADMIN_PASSWORD` in `backend/.env`: the demo has no throwaway admin, and it refuses to start without them. The backend listens on `127.0.0.1:8080` only. `docker compose --profile demo down` stops it.
+
+## Working on the code
+
+- **Branches and pull requests.** `main` is protected. Work on a branch and open a pull request; the `backend` check must be green before merge. CI runs it only when the pull request touches `backend/`, the contract, or the workflow; for any other change it's skipped, which counts as green.
+- **Files are UTF-8 without a byte-order mark.** VS Code and IntelliJ save that way by default. Windows PowerShell 5.1's `Set-Content -Encoding UTF8` adds a BOM, which breaks the Java build. If you write a file from PowerShell, use `[System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))`.
+- **Line endings** are set by `.gitattributes`. Don't change them by hand.
+- **Never commit `backend/.env`.** It's in `.gitignore`, and it holds your local secrets. `backend/.env.example` lists the variables, without values.
+- **Database changes are new Flyway migrations** (`backend/src/main/resources/db/migration/V<next number, three digits>__<module>__<what>.sql`, for example `V015__scheduling__add_something.sql`). A migration that has run anywhere is never edited: Flyway refuses to start when an applied migration's checksum changes.
+
+## When something goes wrong
+
+| Symptom | Fix |
+|---|---|
+| `docker compose up` says `no backend/.env` | Run `java scripts/GenerateDevSecrets.java` in `backend/` first |
+| `port is already allocated` for 5433, 8080, 1025 or 8025 | Something else uses the port: stop it, or stop the other Compose project (`docker compose ls` lists them) |
+| The tests fail with `Could not find a valid Docker environment` | Start Docker Desktop (Windows), or check `docker ps` works without `sudo` (Linux) |
+| `./mvnw: Permission denied` (Linux) | `chmod +x mvnw` |
+| `illegal character '﻿'` when compiling | A file was saved with a BOM: save it again as UTF-8 without BOM |
+| The backend refuses to start with `SEHATII_FIRST_ADMIN_EMAIL` in the message | No admin exists yet and the demo profile has no default: set both first-admin variables in `backend/.env` |
+| The backend can't connect: `password authentication failed for user "sehatii"` | `backend/.env` was made again (`--force`, or a second clone) while the old database volume stayed. The volume keeps the first password. Either put the old `.env` back, or delete the local database with `docker compose down -v` |
+| The backend refuses to start with `checksum mismatch` | An applied migration was edited: restore the file, and put the change in a new migration |

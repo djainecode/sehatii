@@ -6,16 +6,21 @@ import com.sehatii.identity.internal.security.SessionCookies;
 import com.sehatii.shared.ErrorCode;
 import com.sehatii.shared.Problem;
 import com.sehatii.shared.ProblemWriter;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -23,6 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code getCsrfToken}, EP-004 {@code refreshSession} and EP-005 {@code logout}. EP-021 and EP-022 come in D4 with
  * the simulated SMS adapter. All three are under {@code /api/v1/auth/**}, which the filter chain leaves open; the
  * two POSTs still need the CSRF header (contract: {@code csrfHeader}).
+ *
+ * <p>Since D5 the code also says its success status the way springdoc reads it, so the API description matches the
+ * contract (T-9001, guide section 23): {@code @ResponseStatus(NO_CONTENT)} where the answer is always 204, and an
+ * {@code @ApiResponse} for EP-004, whose answer is 204 or a 401 problem. The CSRF token parameter is Spring
+ * Security's, not the client's, so it's hidden from the description.
  */
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -48,9 +58,9 @@ class AuthController {
      * CSRF_INVALID). Reading the token is what makes Spring Security write the cookie: the token is deferred.
      */
     @GetMapping("/csrf")
-    ResponseEntity<Void> getCsrfToken(CsrfToken token) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void getCsrfToken(@Parameter(hidden = true) CsrfToken token) {
         token.getToken();
-        return ResponseEntity.noContent().build();
     }
 
     /**
@@ -58,6 +68,7 @@ class AuthController {
      * This 401 is plan 1.8's "one sample endpoint returns the standard error format" (S7-06 A).
      */
     @PostMapping("/refresh")
+    @ApiResponse(responseCode = "204", description = "Session refreshed: both cookies rotated", content = @Content)
     ResponseEntity<?> refreshSession(HttpServletRequest request, HttpServletResponse response) {
         RefreshResult result = SessionCookies.read(request, SessionCookies.REFRESH)
                 .map(sessions::refresh)
@@ -81,10 +92,10 @@ class AuthController {
      * the CSRF token (CV-10.3).
      */
     @PostMapping("/logout")
-    ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void logout(HttpServletRequest request, HttpServletResponse response) {
         sessions.logout(SessionCookies.read(request, SessionCookies.REFRESH));
         cookies.clear(request, response);
         csrfTokens.saveToken(csrfTokens.generateToken(request), request, response);
-        return ResponseEntity.noContent().build();
     }
 }
