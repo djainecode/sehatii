@@ -54,7 +54,9 @@ services:
       SEHATII_FIRST_ADMIN_EMAIL: ${SEHATII_FIRST_ADMIN_EMAIL:-}
       SEHATII_FIRST_ADMIN_PASSWORD: ${SEHATII_FIRST_ADMIN_PASSWORD:-}
     ports:
-      - "8080:8080"
+      # Loopback only (S7-18, guide section 21): the reverse proxy on the laptop reaches the backend, and nothing on
+      # the network does, so the forwarded headers the demo profile trusts can only come from the laptop itself.
+      - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
         condition: service_healthy

@@ -9,6 +9,13 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/sehatii}
     username: ${SPRING_DATASOURCE_USERNAME:sehatii}
     password: ${SPRING_DATASOURCE_PASSWORD:}
+    hikari:
+      data-source-properties:
+        # pgjdbc 42.7.13: an exception's message keeps PostgreSQL's error but drops its DETAIL line, which quotes
+        # the row's values ("Key (lower(email))=(...) already exists"). Log 16.9 and T-9003: no personal data in
+        # logs, and a stack trace is logged as it is. The constraint name still comes through (ViolatedConstraint
+        # reads ServerErrorMessage's own field), so T-2104 is unaffected.
+        "[logServerErrorDetail]": false
   jpa:
     open-in-view: false
     hibernate:
@@ -25,7 +32,18 @@ spring:
   mail:
     host: ${SPRING_MAIL_HOST:localhost}
     port: ${SPRING_MAIL_PORT:1025}
+  task:
+    scheduling:
+      # S5-41: a pool of 3, so a daily cleanup doesn't hold up the dispatcher (guide section 18).
+      pool:
+        size: 3
   modulith:
+    moments:
+      # Off (D4 v1.1, guide 18.1). spring-modulith-starter-core brings Spring Modulith Moments, whose
+      # auto-configuration carries @EnableScheduling and publishes hourly and daily "time passed" events. Nothing in
+      # Sehatii uses them (IF-19 is the time source, S5-41 the scheduler), and their @EnableScheduling turned the
+      # scheduler on in every profile, the test profile included, behind sehatii.scheduling.enabled's back.
+      enabled: false
     # OP-05 check 1 (guide section 7; S7-04 A; log 9.6; job catalog 1.1 section 5). Names read from Spring
     # Modulith 2.1.1's sources at tag 2.1.1 (PersistentApplicationEventMulticaster, JdbcConfigurationProperties).
     events:
@@ -68,3 +86,16 @@ sehatii:
   first-admin:
     email: ${SEHATII_FIRST_ADMIN_EMAIL:}
     password: ${SEHATII_FIRST_ADMIN_PASSWORD:}
+  # The developer tools under /api/v1/dev/** (log 9.7; permissions 1.8, EP-021 and EP-022; guide section 17.3):
+  # OFF here and in test (404), OPEN in dev (anyone), ADMIN in the demo (SIMULATED_SMS_VIEW).
+  dev-tools: "OFF"
+  sms:
+    # Log 9.7: the one log line with an SMS's text exists in the development profile only (application-dev.yml).
+    log-text: false
+  mail:
+    # The sender of every email (a configuration value; the support address of the platform settings is another
+    # thing, IF-12). Mailpit accepts any sender.
+    from: ${SEHATII_MAIL_FROM:Sehatii <no-reply@sehatii.local>}
+  scheduling:
+    # The scheduler foundation (S5-41); false in the test profile, where job tests call the jobs themselves.
+    enabled: true

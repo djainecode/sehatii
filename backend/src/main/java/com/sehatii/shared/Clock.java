@@ -11,7 +11,7 @@ import java.time.ZoneId;
  *
  * <p>{@link #now()} is IF-19's method (class diagrams 1.2). {@link #ZONE} is scheduling note 1.1's zone constant,
  * kept next to the clock as that note asks, and {@link #today()} is the note's "today, the Algeria date of the
- * clock" in code (S7-16, PROPOSAL until decided). The implementation is {@code shared.internal.SystemClock}.
+ * clock" in code (S7-16 A). The implementation is {@code shared.internal.SystemClock}.
  */
 public interface Clock {
 

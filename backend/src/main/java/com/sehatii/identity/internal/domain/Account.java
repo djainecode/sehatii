@@ -13,7 +13,7 @@ import java.time.Instant;
 
 /**
  * An account (class diagrams 1.2; table identity.account, V003). D3 maps what sessions need (the role and the
- * status, read at each refresh); D4's first admin (AC-07) and slice 1 map the rest. The unmapped columns are
+ * status, read at each refresh); D4 adds the first admin's factory (AC-07), and slice 1 maps the rest. The unmapped columns are
  * nullable or have a default, so {@code validate} and inserts are fine.
  */
 @Entity
@@ -52,6 +52,24 @@ public class Account {
     private int version;
 
     protected Account() {
+    }
+
+    /**
+     * AC-07 (state diagrams 1.3): the first admin, created at startup from configuration, already set up. Its
+     * password hash comes from the configured password, and {@code setup_completed_at} and {@code email_verified_at}
+     * are set at creation, because there is no setup link (CN7-12; log 4.7: an admin's email counts as verified once
+     * set up). Admins carry no names or phone ({@code account_names_ck}, {@code account_phone_role_ck}).
+     */
+    public static Account firstAdmin(String email, String passwordHash, String language, Instant now) {
+        Account account = new Account();
+        account.role = Role.ADMIN;
+        account.email = email;
+        account.passwordHash = passwordHash;
+        account.language = language;
+        account.status = AccountStatus.ACTIVE;
+        account.setupCompletedAt = now;
+        account.emailVerifiedAt = now;
+        return account;
     }
 
     public Long getId() {

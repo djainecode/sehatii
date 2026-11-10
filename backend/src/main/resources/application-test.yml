@@ -14,3 +14,13 @@ sehatii:
   first-admin:
     email: ${SEHATII_FIRST_ADMIN_EMAIL:admin@test.local}
     password: ${SEHATII_FIRST_ADMIN_PASSWORD:test-only-admin-password}
+  # Job tests call the jobs themselves with the clock they set; nothing runs on a schedule in a test (guide 18).
+  scheduling:
+    enabled: false
+
+logging:
+  structured:
+    format:
+      # S7-09 A: structured JSON outside dev (Boot 4.1.1's Elastic Common Schema format; the MDC, the request id
+      # included, comes out as fields). T-9003 reads it.
+      console: ecs

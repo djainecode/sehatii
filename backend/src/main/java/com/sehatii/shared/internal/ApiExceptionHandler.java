@@ -18,24 +18,31 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.context.MessageSourceResolvable;
+import org.springframework.core.MethodParameter;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 /**
  * The global error handling of NFR-ERR-01 (CV-09; S-6; T-9005): every exception that leaves a controller becomes a
  * problem body with a code of error codes 1.7 and the request id.
  * <ul>
  *   <li>{@link CodedException}: its code, at the code's top-level status; 429 adds {@code Retry-After}.</li>
- *   <li>Bean Validation of a body: 400 VALIDATION_FAILED, every cause in {@code fieldErrors}, with the generic
- *       field codes of error codes 1.7, section 3 (CV-09.1).</li>
+ *   <li>Bean Validation of a body, or of a query or path parameter (Spring MVC's built-in method validation, D4):
+ *       400 VALIDATION_FAILED, every cause in {@code fieldErrors}, with the generic field codes of error codes 1.7,
+ *       section 3 (CV-09.1).</li>
  *   <li>A database constraint of {@link ConstraintCodes}: its code (OP-05 check 5); any other one is a bug: 500.</li>
  *   <li>{@code @PreAuthorize} refusing: 403 FORBIDDEN for an account, 401 NOT_AUTHENTICATED without one.</li>
  *   <li>Spring MVC's own errors, by status: 400 VALIDATION_FAILED (an unreadable body, a bad parameter), 404
@@ -80,6 +87,51 @@ class ApiExceptionHandler {
         }
         return problems.entity(problems.problem(request, ErrorCode.VALIDATION_FAILED, 400,
                 fields.size() + " invalid field(s)", fields, Map.of()));
+    }
+
+    /**
+     * Constraints on query or path parameters ({@code @Min}, {@code @Size}... on a {@code @RequestParam}), which
+     * Spring MVC 7 validates itself and reports as {@link HandlerMethodValidationException}: 400 VALIDATION_FAILED,
+     * one field error per violation, named after the parameter as the client sends it, with the same field codes as
+     * a body (D4; EP-021's {@code afterId}).
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    ResponseEntity<Problem> invalidParameters(HandlerMethodValidationException e, HttpServletRequest request) {
+        List<Problem.FieldProblem> fields = new ArrayList<>();
+        for (ParameterValidationResult result : e.getParameterValidationResults()) {
+            String name = parameterName(result.getMethodParameter());
+            for (MessageSourceResolvable error : result.getResolvableErrors()) {
+                if (error instanceof FieldError fieldError) {
+                    fields.add(fieldProblem(fieldError));
+                } else {
+                    // Spring's codes run from the most specific to the bare constraint name, which comes last.
+                    fields.add(fieldProblem(new FieldError("request", name, result.getArgument(), false,
+                            error.getCodes(), error.getArguments(), error.getDefaultMessage())));
+                }
+            }
+        }
+        return problems.entity(problems.problem(request, ErrorCode.VALIDATION_FAILED, 400,
+                fields.size() + " invalid parameter(s)", fields, Map.of()));
+    }
+
+    /** The name the client uses: the {@code @RequestParam} or {@code @PathVariable} name, else the Java name. */
+    private static String parameterName(MethodParameter parameter) {
+        RequestParam query = parameter.getParameterAnnotation(RequestParam.class);
+        if (query != null && !query.name().isEmpty()) {
+            return query.name();
+        }
+        if (query != null && !query.value().isEmpty()) {
+            return query.value();
+        }
+        PathVariable path = parameter.getParameterAnnotation(PathVariable.class);
+        if (path != null && !path.name().isEmpty()) {
+            return path.name();
+        }
+        if (path != null && !path.value().isEmpty()) {
+            return path.value();
+        }
+        String java = parameter.getParameterName();
+        return java == null ? "?" : java;
     }
 
     /** A body that can't be read (bad JSON, a wrong type, an unknown enum value): 400 VALIDATION_FAILED. */

@@ -7,7 +7,9 @@ import com.sehatii.scheduling.internal.domain.OfferingType;
 import com.sehatii.scheduling.internal.persistence.AppointmentRepository;
 import com.sehatii.shared.Caller;
 import com.sehatii.shared.CodedException;
+import com.sehatii.shared.DevTools;
 import com.sehatii.shared.ErrorCode;
+import com.sehatii.shared.FlakyListener;
 import com.sehatii.shared.NotFoundException;
 import com.sehatii.shared.RateLimit;
 import com.sehatii.shared.RateLimiter;
@@ -39,8 +41,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * What every D3 web test shares (T-2012, T-2104, T-5009, T-9004 to T-9008, T-9013): an adjustable clock, accounts
- * and sessions, a CSRF pair, and test-only endpoints. Every one of those tests imports exactly
+ * What every web test shares (D3: T-2012, T-2104, T-5009, T-9004 to T-9008, T-9013; D4: T-1203, T-2103, T-2201 to
+ * T-2206, T-4021, T-4022, T-5010, T-9003): an adjustable clock, a switchable developer-tools mode, accounts and
+ * sessions, a CSRF pair, and test-only endpoints. Every one of those tests imports exactly
  * {@code TestcontainersConfiguration} and this class and uses {@code @AutoConfigureMockMvc}, so Spring caches one
  * context for all of them, with one postgres:17 container (your D6 note: the base classes of D6 make that the rule
  * for every test).
@@ -65,6 +68,38 @@ public class WebTestSupport {
     @Primary
     MutableClock mutableClock() {
         return new MutableClock();
+    }
+
+    /** The developer tools' mode, switchable per test (D4: T-4021, T-4022, T-5010); OFF, as in the test profile. */
+    @Bean
+    @Primary
+    MutableDevTools mutableDevTools() {
+        return new MutableDevTools();
+    }
+
+    /** T-2103's listener, here since D4 so T-2103 shares this context and its movable clock (JB-09). */
+    @Bean
+    FlakyListener flakyListener() {
+        return new FlakyListener();
+    }
+
+    /** {@link DevTools} that a test sets; tests that change it call {@link #reset()} afterwards. */
+    public static class MutableDevTools implements DevTools {
+
+        private volatile Mode mode = Mode.OFF;
+
+        @Override
+        public Mode mode() {
+            return mode;
+        }
+
+        public void set(Mode mode) {
+            this.mode = mode;
+        }
+
+        public void reset() {
+            this.mode = Mode.OFF;
+        }
     }
 
     /** The application's time, movable by a test (IF-19). Tests that move it call {@link #reset()} afterwards. */

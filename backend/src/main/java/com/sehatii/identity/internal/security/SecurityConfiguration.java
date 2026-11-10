@@ -1,5 +1,6 @@
 package com.sehatii.identity.internal.security;
 
+import com.sehatii.shared.DevTools;
 import com.sehatii.shared.ErrorCode;
 import com.sehatii.shared.ProblemWriter;
 import org.springframework.context.annotation.Bean;
@@ -7,6 +8,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -14,6 +18,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
@@ -39,6 +44,11 @@ import org.springframework.security.web.csrf.CsrfFilter;
  * {@code /guest/appointments/**}). Deny by default (log 16.2): a path no rule names is refused, 401 without a
  * session and 403 with one, so a slice that adds a public endpoint adds its pattern to {@link #PUBLIC_PATHS}.
  *
+ * <p><b>Developer tools</b> (log 9.7; EP-021 and EP-022's rows of permissions 1.8; guide section 17.3):
+ * {@code /api/v1/dev/**} follows {@link DevTools}, read at each request. OFF: 404 from {@link DevPathsFilter},
+ * before CSRF. OPEN (dev): anyone. ADMIN (demo): the SIMULATED_SMS_VIEW code, so 401 without a session and 403 for
+ * any other role.
+ *
  * <p><b>Permissions</b> (S5-27 A, T-5009): {@code @PreAuthorize("hasAuthority('<CODE>')")} on service entry
  * points, enabled here; the codes come from {@link PermissionCatalog}.
  */
@@ -60,7 +70,7 @@ class SecurityConfiguration {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, CookieCsrfTokenRepository csrfTokens,
             JwtDecoder jwtDecoder, PermissionCatalog permissions, AuthenticationEntryPoint entryPoint,
-            AccessDeniedHandler deniedHandler) throws Exception {
+            AccessDeniedHandler deniedHandler, DevTools devTools, ProblemWriter problems) throws Exception {
         http
             .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -68,18 +78,31 @@ class SecurityConfiguration {
             .formLogin(AbstractHttpConfigurer::disable)
             .logout(AbstractHttpConfigurer::disable)
             .requestCache(AbstractHttpConfigurer::disable)
+            .addFilterBefore(new DevPathsFilter(devTools, problems), CsrfFilter.class)
             .addFilterAfter(new AccessCookieFilter(jwtDecoder, permissions, entryPoint), CsrfFilter.class)
             .exceptionHandling(handling -> handling
                     .authenticationEntryPoint(entryPoint)
                     .accessDeniedHandler(deniedHandler))
             .authorizeHttpRequests(requests -> requests
                     .requestMatchers(PUBLIC_PATHS).permitAll()
+                    .requestMatchers(DevTools.PATHS).access(devToolsAccess(devTools))
                     .requestMatchers("/api/v1/me/**").authenticated()
                     .requestMatchers("/api/v1/patient/**").hasRole("PATIENT")
                     .requestMatchers("/api/v1/practice/**").hasRole("DOCTOR")
                     .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                     .anyRequest().denyAll());
         return http.build();
+    }
+
+    /** Who may use {@code /api/v1/dev/**}: decided per request from {@link DevTools#mode()}. */
+    static AuthorizationManager<RequestAuthorizationContext> devToolsAccess(DevTools devTools) {
+        AuthorizationManager<RequestAuthorizationContext> admin =
+                AuthorityAuthorizationManager.hasAuthority("SIMULATED_SMS_VIEW");
+        return (authentication, context) -> switch (devTools.mode()) {
+            case OPEN -> new AuthorizationDecision(true);
+            case ADMIN -> admin.authorize(authentication, context);
+            case OFF -> new AuthorizationDecision(false);
+        };
     }
 
     /**
