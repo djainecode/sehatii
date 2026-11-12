@@ -19,7 +19,7 @@ Sehatii is an online platform for booking medical consultations with private pra
 | JDK 21 | Eclipse Temurin 21 (`winget install EclipseAdoptium.Temurin.21.JDK`) | Temurin 21 or OpenJDK 21 |
 | Docker | Docker Desktop, running | Docker Engine with the Compose plugin (`docker compose version` must work), and your user in the `docker` group |
 
-**WSL 2 on Windows** works as Linux, with Docker Desktop's WSL integration turned on for your distribution. GitHub refuses passwords over HTTPS, so let Git in WSL use the Windows Git Credential Manager that Git for Windows installed: `git config --global credential.helper "/mnt/c/Program\ Files/Git/ucrt64/bin/git-credential-manager.exe"`. Older Git for Windows versions keep it in `mingw64/bin` instead of `ucrt64/bin`: check which one exists with `ls "/mnt/c/Program Files/Git/"*/bin/git-credential-manager.exe`.
+**WSL 2 on Windows** works as Linux, with Docker Desktop's WSL integration turned on for your distribution. GitHub refuses passwords over HTTPS, so let Git in WSL use the Windows Git Credential Manager that Git for Windows installed. Depending on your Git for Windows build, it's in `ucrt64/bin` or `mingw64/bin`, so find it first with `ls "/mnt/c/Program Files/Git/"*/bin/git-credential-manager.exe`, then point Git at the path it prints, for example `git config --global credential.helper "/mnt/c/Program\ Files/Git/mingw64/bin/git-credential-manager.exe"`.
 
 You don't need Maven: the project carries its own wrapper (`mvnw`, `mvnw.cmd`), which downloads the right Maven the first time. Four ports must be free: **5433** (PostgreSQL), **8080** (the backend), **1025** and **8025** (Mailpit, the mail catcher).
 
