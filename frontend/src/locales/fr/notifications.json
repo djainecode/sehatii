@@ -1,0 +1,10 @@
+{
+  "APPOINTMENT_CONFIRMED": "Votre rendez-vous a été confirmé.",
+  "APPOINTMENT_CANCELLED": "Votre rendez-vous a été annulé.",
+  "APPOINTMENT_RESCHEDULED": "Votre rendez-vous a été reprogrammé.",
+  "APPOINTMENT_REMINDER": "Rappel : vous avez un rendez-vous le {{date}}.",
+  "APPOINTMENT_UPCOMING": "Rendez-vous à venir : {{date}} avec le Dr {{doctor}}.",
+  "APPLICATION_APPROVED": "Votre candidature de praticien a été approuvée.",
+  "APPLICATION_REFUSED": "Votre candidature de praticien a été refusée.",
+  "EMAIL_VERIFIED": "Votre email a été vérifié."
+}

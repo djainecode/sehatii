@@ -1,0 +1,10 @@
+{
+  "APPOINTMENT_CONFIRMED": "Your appointment has been confirmed.",
+  "APPOINTMENT_CANCELLED": "Your appointment has been cancelled.",
+  "APPOINTMENT_RESCHEDULED": "Your appointment has been rescheduled.",
+  "APPOINTMENT_REMINDER": "Reminder: you have an appointment {{date}}.",
+  "APPOINTMENT_UPCOMING": "Upcoming appointment: {{date}} with Dr. {{doctor}}.",
+  "APPLICATION_APPROVED": "Your practitioner application has been approved.",
+  "APPLICATION_REFUSED": "Your practitioner application has been refused.",
+  "EMAIL_VERIFIED": "Your email has been verified."
+}

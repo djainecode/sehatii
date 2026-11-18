@@ -1,0 +1,77 @@
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 100;
+  background-color: var(--mantine-color-white);
+  border-block-end: 1px solid var(--mantine-color-gray-2);
+}
+
+.headerInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-md);
+  padding-block: var(--mantine-spacing-sm);
+  padding-inline: var(--mantine-spacing-lg);
+  max-width: 1280px;
+  margin-inline: auto;
+  width: 100%;
+}
+
+.logo {
+  font-weight: 800;
+  font-size: var(--mantine-font-size-xl);
+  color: var(--mantine-color-teal-7);
+  text-decoration: none;
+  letter-spacing: -0.5px;
+}
+
+.navLinks {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.footer {
+  border-block-start: 1px solid var(--mantine-color-gray-2);
+  padding-block: var(--mantine-spacing-md);
+  padding-inline: var(--mantine-spacing-lg);
+}
+
+.footerInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-md);
+  flex-wrap: wrap;
+  max-width: 1280px;
+  margin-inline: auto;
+}
+
+.footerLinks {
+  display: flex;
+  gap: var(--mantine-spacing-md);
+}
+
+.sessionExpiredBanner {
+  background-color: var(--mantine-color-orange-1);
+  border-block-end: 1px solid var(--mantine-color-orange-3);
+  padding-block: var(--mantine-spacing-sm);
+  padding-inline: var(--mantine-spacing-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mantine-spacing-sm);
+}
