@@ -1,0 +1,10 @@
+{
+  "APPOINTMENT_CONFIRMED": "تم تأكيد موعدك.",
+  "APPOINTMENT_CANCELLED": "تم إلغاء موعدك.",
+  "APPOINTMENT_RESCHEDULED": "تم إعادة جدولة موعدك.",
+  "APPOINTMENT_REMINDER": "تذكير: لديك موعد {{date}}.",
+  "APPOINTMENT_UPCOMING": "موعد قادم: {{date}} مع د. {{doctor}}.",
+  "APPLICATION_APPROVED": "تم قبول طلب ممارستك الطبية.",
+  "APPLICATION_REFUSED": "تم رفض طلب ممارستك الطبية.",
+  "EMAIL_VERIFIED": "تم التحقق من بريدك الإلكتروني."
+}

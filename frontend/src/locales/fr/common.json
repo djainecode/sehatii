@@ -1,0 +1,76 @@
+{
+  "appName": "Sehatii",
+  "nav": {
+    "home": "Accueil",
+    "appointments": "Mes rendez-vous",
+    "agenda": "Agenda",
+    "profile": "Profil",
+    "settings": "Paramètres",
+    "logout": "Se déconnecter",
+    "login": "Se connecter",
+    "register": "S'inscrire"
+  },
+  "language": {
+    "en": "Anglais",
+    "ar": "Arabe",
+    "fr": "Français"
+  },
+  "actions": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "confirm": "Confirmer",
+    "close": "Fermer",
+    "back": "Retour",
+    "next": "Suivant",
+    "search": "Rechercher",
+    "submit": "Envoyer",
+    "retry": "Réessayer",
+    "resend": "Renvoyer",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "continue": "Continuer"
+  },
+  "status": {
+    "loading": "Chargement...",
+    "empty": "Rien ici pour l'instant.",
+    "error": "Une erreur s'est produite."
+  },
+  "footer": {
+    "rights": "© {{year}} Sehatii. Tous droits réservés.",
+    "terms": "Conditions d'utilisation",
+    "privacy": "Politique de confidentialité",
+    "contact": "Contact"
+  },
+  "sessionExpired": {
+    "title": "Session expirée",
+    "message": "Votre session a expiré. Veuillez vous reconnecter.",
+    "action": "Se connecter"
+  },
+  "emailVerification": {
+    "banner": "Votre email n'est pas vérifié. Veuillez consulter votre boîte de réception.",
+    "resend": "Renvoyer l'email de vérification",
+    "resendSuccess": "Email de vérification envoyé.",
+    "resendError": "Impossible d'envoyer. Réessayez plus tard."
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "message": "La page que vous recherchez n'existe pas.",
+    "action": "Retour à l'accueil"
+  },
+  "serverError": {
+    "title": "Erreur serveur",
+    "message": "Une erreur inattendue s'est produite. Veuillez réessayer plus tard."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "Aucune notification.",
+    "markAllRead": "Tout marquer comme lu"
+  },
+  "smsPanel": {
+    "title": "SMS simulés (dev uniquement)",
+    "empty": "Aucun SMS.",
+    "phone": "Téléphone",
+    "message": "Message",
+    "sentAt": "Envoyé le"
+  }
+}

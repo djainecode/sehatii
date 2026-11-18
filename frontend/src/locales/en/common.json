@@ -1,0 +1,76 @@
+{
+  "appName": "Sehatii",
+  "nav": {
+    "home": "Home",
+    "appointments": "My Appointments",
+    "agenda": "Agenda",
+    "profile": "Profile",
+    "settings": "Settings",
+    "logout": "Log out",
+    "login": "Log in",
+    "register": "Register"
+  },
+  "language": {
+    "en": "English",
+    "ar": "Arabic",
+    "fr": "French"
+  },
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "close": "Close",
+    "back": "Back",
+    "next": "Next",
+    "search": "Search",
+    "submit": "Submit",
+    "retry": "Retry",
+    "resend": "Resend",
+    "edit": "Edit",
+    "delete": "Delete",
+    "continue": "Continue"
+  },
+  "status": {
+    "loading": "Loading...",
+    "empty": "Nothing here yet.",
+    "error": "Something went wrong."
+  },
+  "footer": {
+    "rights": "© {{year}} Sehatii. All rights reserved.",
+    "terms": "Terms of Use",
+    "privacy": "Privacy Policy",
+    "contact": "Contact"
+  },
+  "sessionExpired": {
+    "title": "Session expired",
+    "message": "Your session has expired. Please log in again.",
+    "action": "Log in"
+  },
+  "emailVerification": {
+    "banner": "Your email is not verified. Please check your inbox.",
+    "resend": "Resend verification email",
+    "resendSuccess": "Verification email sent.",
+    "resendError": "Could not resend. Try again later."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "message": "The page you are looking for does not exist.",
+    "action": "Go home"
+  },
+  "serverError": {
+    "title": "Server error",
+    "message": "An unexpected error occurred. Please try again later."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "No notifications.",
+    "markAllRead": "Mark all as read"
+  },
+  "smsPanel": {
+    "title": "Simulated SMS (dev only)",
+    "empty": "No SMS messages.",
+    "phone": "Phone",
+    "message": "Message",
+    "sentAt": "Sent at"
+  }
+}

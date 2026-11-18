@@ -1,0 +1,33 @@
+{
+  "INTERNAL_ERROR": "Une erreur inattendue s'est produite. Veuillez réessayer plus tard.",
+  "NOT_AUTHENTICATED": "Vous n'êtes pas connecté. Veuillez vous connecter pour continuer.",
+  "FORBIDDEN": "Vous n'êtes pas autorisé à faire cela.",
+  "CSRF_INVALID": "Jeton de sécurité invalide. Veuillez actualiser la page.",
+  "INVALID_CREDENTIALS": "Email, téléphone ou mot de passe incorrect.",
+  "ACCOUNT_SUSPENDED": "Votre compte a été suspendu. Contactez le support.",
+  "RATE_LIMITED": "Trop de tentatives. Veuillez attendre avant de réessayer.",
+  "VALIDATION_FAILED": "Certains champs contiennent des erreurs. Veuillez vérifier et réessayer.",
+  "OTP_INVALID": "Le code est incorrect.",
+  "OTP_EXPIRED": "Le code a expiré. Veuillez en demander un nouveau.",
+  "OTP_MAX_ATTEMPTS": "Trop de tentatives échouées. Veuillez demander un nouveau code.",
+  "OTP_RESEND_TOO_SOON": "Veuillez attendre avant de demander un nouveau code.",
+  "LINK_INVALID": "Ce lien est invalide ou a déjà été utilisé.",
+  "LINK_EXPIRED": "Ce lien a expiré. Veuillez en demander un nouveau.",
+  "SLOT_TAKEN": "Ce créneau n'est plus disponible. Veuillez en choisir un autre.",
+  "NOT_FOUND": "La ressource demandée est introuvable.",
+  "CONFLICT": "Un conflit s'est produit. Veuillez réessayer.",
+  "REQUIRED": "Ce champ est obligatoire.",
+  "TOO_SHORT": "Cette valeur est trop courte.",
+  "TOO_LONG": "Cette valeur est trop longue.",
+  "INVALID_FORMAT": "Format invalide.",
+  "INVALID_EMAIL": "Veuillez entrer une adresse email valide.",
+  "INVALID_PHONE": "Veuillez entrer un numéro de téléphone valide.",
+  "field": {
+    "login": "Email ou téléphone",
+    "password": "Mot de passe",
+    "firstName": "Prénom",
+    "familyName": "Nom de famille",
+    "email": "Email",
+    "phone": "Téléphone"
+  }
+}
