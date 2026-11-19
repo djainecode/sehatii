@@ -4,9 +4,10 @@ import com.sehatii.shared.Caller;
 import com.sehatii.shared.CodedException;
 import com.sehatii.shared.ConstraintCodes;
 import com.sehatii.shared.ErrorCode;
+import com.sehatii.shared.InvalidFieldsException;
 import com.sehatii.shared.Problem;
 import com.sehatii.shared.ProblemWriter;
-import com.sehatii.shared.RateLimitedException;
+import com.sehatii.shared.RetryLaterException;
 import com.sehatii.shared.ViolatedConstraint;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
@@ -39,7 +40,8 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
  * The global error handling of NFR-ERR-01 (CV-09; S-6; T-9005): every exception that leaves a controller becomes a
  * problem body with a code of error codes 1.7 and the request id.
  * <ul>
- *   <li>{@link CodedException}: its code, at the code's top-level status; 429 adds {@code Retry-After}.</li>
+ *   <li>{@link CodedException}: its code, at the code's top-level status; an {@link InvalidFieldsException} adds
+ *       its field errors, and a {@link RetryLaterException} adds {@code Retry-After} (slice 1).</li>
  *   <li>Bean Validation of a body, or of a query or path parameter (Spring MVC's built-in method validation, D4):
  *       400 VALIDATION_FAILED, every cause in {@code fieldErrors}, with the generic field codes of error codes 1.7,
  *       section 3 (CV-09.1).</li>
@@ -69,12 +71,16 @@ class ApiExceptionHandler {
 
     @ExceptionHandler(CodedException.class)
     ResponseEntity<Problem> coded(CodedException e, HttpServletRequest request) {
-        Problem body = problems.problem(request, e.errorCode(), e.errorCode().topStatus(), e.getMessage(), List.of(),
+        // Slice 1: a service's own field checks come with their field errors (CV-09.1), and every 429 that knows
+        // its wait sends Retry-After, the limiter's RATE_LIMITED and the OTP's codes alike (S-5, CV-11).
+        List<Problem.FieldProblem> fields = e instanceof InvalidFieldsException invalid ? invalid.fieldErrors()
+                : List.of();
+        Problem body = problems.problem(request, e.errorCode(), e.errorCode().topStatus(), e.getMessage(), fields,
                 e.params());
         ResponseEntity<Problem> entity = problems.entity(body);
-        if (e instanceof RateLimitedException limited) {
+        if (e instanceof RetryLaterException later) {
             return ResponseEntity.status(entity.getStatusCode()).headers(entity.getHeaders())
-                    .header(HttpHeaders.RETRY_AFTER, Long.toString(limited.retryAfterSeconds())).body(body);
+                    .header(HttpHeaders.RETRY_AFTER, Long.toString(later.retryAfterSeconds())).body(body);
         }
         return entity;
     }

@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * endpoints), and the run's one PostgreSQL container ({@link TestcontainersConfiguration}).
  *
  * <p>Every class extending it shares one Spring context. After each test this class puts the shared state back
- * (test plan 1.1, section 5; S7-24, PROPOSAL, recommended A):
+ * (test plan 1.1, section 5; S7-24 A):
  * <ul>
  *   <li>the clock goes back to the real time and the developer-tools mode back to OFF, so a test that moved them
  *       can't change the next test's result;</li>

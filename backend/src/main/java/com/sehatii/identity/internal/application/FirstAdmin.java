@@ -30,8 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <p>Never by a migration (security summary 1.2, section 1). The password is never logged; the log line names the
  * new account's id only.
  *
- * <p>The language: AC-07 doesn't name one and {@code account.language} is required. D4 uses {@code en} (S7-19,
- * PROPOSAL, recommended A): English templates are complete (log 9.4), and the admin changes it with EP-015.
+ * <p>The language: AC-07 doesn't name one and {@code account.language} is required. D4 uses {@code en} (S7-19 A): English templates are complete (log 9.4), and the admin changes it with EP-015.
  */
 @Component
 @Order(0)
@@ -39,7 +38,7 @@ public class FirstAdmin implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(FirstAdmin.class);
 
-    /** S7-19 A (PROPOSAL until decided). */
+    /** S7-19 A. */
     static final String LANGUAGE = "en";
     /** Log 4.7: at least 8 characters, at most 72 bytes in UTF-8 (bcrypt ignores the rest). */
     static final int MIN_PASSWORD_CHARACTERS = 8;

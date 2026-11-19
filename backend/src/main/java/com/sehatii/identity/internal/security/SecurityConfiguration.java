@@ -40,8 +40,8 @@ import org.springframework.security.web.csrf.CsrfFilter;
  *
  * <p><b>Prefixes</b> (permissions 1.8, sections 1 and 2): {@code /api/v1/me/**} any account,
  * {@code /patient/**} PATIENT, {@code /practice/**} DOCTOR, {@code /admin/**} ADMIN; {@code /auth/**},
- * {@code GET /me} and {@code /guest/**} are open (slice 3 adds the guest session on
- * {@code /guest/appointments/**}). Deny by default (log 16.2): a path no rule names is refused, 401 without a
+ * {@code GET /me} and {@code /guest/**} are open. EP-020 issues the guest session, {@code SEHATII_GS}, in slice 1;
+ * the rule for {@code /guest/appointments/**} comes with the first endpoint there, EP-108, in slice 6. Deny by default (log 16.2): a path no rule names is refused, 401 without a
  * session and 403 with one, so a slice that adds a public endpoint adds its pattern to {@link #PUBLIC_PATHS}.
  *
  * <p><b>Developer tools</b> (log 9.7; EP-021 and EP-022's rows of permissions 1.8; guide section 17.3):

@@ -18,7 +18,8 @@ import org.springframework.stereotype.Component;
  *   <tr><td>SEHATII_AT</td><td>/api</td><td>7 days (the token inside expires after 15 minutes)</td></tr>
  *   <tr><td>SEHATII_RT</td><td>/api/v1/auth</td><td>7 days</td></tr>
  * </table>
- * {@code XSRF-TOKEN} is Spring Security's (SecurityConfiguration); {@code SEHATII_GS} comes with slice 3.
+ * {@code XSRF-TOKEN} is Spring Security's (SecurityConfiguration). {@code SEHATII_GS} is issued by EP-020 in slice 1;
+ * the rule for {@code /guest/appointments/**} that reads it comes with the first endpoint there, EP-108, in slice 6.
  */
 @Component
 public class SessionCookies {

@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * The test setup itself (D6, guide section 28; test plan 1.1, section 5; S7-24 and S7-25, PROPOSAL, recommended A):
+ * The test setup itself (D6, guide section 28; test plan 1.1, section 5; S7-24 A and S7-25 A):
  * the web context runs on the run's one container, and the shared helpers clean up what they made. No catalog id:
  * like {@code SchedulerFoundationTests}, it checks a foundation the catalog's tests stand on.
  * {@code SehatiiApplicationTests.theDatabaseIsTheRunsOneContainer} is the same check from the other context.

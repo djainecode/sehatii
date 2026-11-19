@@ -8,7 +8,7 @@ import org.testcontainers.utility.DockerImageName;
 
 /**
  * The one PostgreSQL 17 container of a test run (log 16.11; test plan 1.1, section 5: "one PostgreSQL container
- * shared per test run, with each test cleaning its own rows"; S7-24 and S7-25, PROPOSAL, recommended A; guide
+ * shared per test run, with each test cleaning its own rows"; S7-24 A and S7-25 A; guide
  * section 28).
  *
  * <p>Until D5 this class declared the container as a {@code @Bean} with {@code @ServiceConnection}, the shape

@@ -14,9 +14,9 @@ import org.springframework.test.context.ActiveProfiles;
  * <p>Every class extending it shares one Spring context (the same configuration means Spring's test context cache
  * returns the same context), and that context uses the run's one PostgreSQL container
  * ({@link TestcontainersConfiguration}), which {@link WebTestBase}'s context uses too. So a run starts two contexts
- * and one container (S7-25, PROPOSAL, recommended A).
+ * and one container (S7-25 A).
  *
- * <p>Each test cleans its own rows (test plan 1.1, section 5; S7-24, PROPOSAL, recommended A): a test that commits
+ * <p>Each test cleans its own rows (test plan 1.1, section 5; S7-24 A): a test that commits
  * rows deletes them in a {@code finally}, and a database-only check runs in a transaction that rolls back.
  */
 @SpringBootTest

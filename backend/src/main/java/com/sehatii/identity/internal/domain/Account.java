@@ -10,11 +10,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.time.LocalDate;
 
 /**
- * An account (class diagrams 1.2; table identity.account, V003). D3 maps what sessions need (the role and the
- * status, read at each refresh); D4 adds the first admin's factory (AC-07), and slice 1 maps the rest. The unmapped columns are
- * nullable or have a default, so {@code validate} and inserts are fine.
+ * An account (class diagrams 1.2; table identity.account, V003). Step 7's D3 mapped what sessions need (the role and
+ * the status, read at each refresh) and D4 the first admin's factory (AC-07). Slice 1's D1 adds the phone, the names
+ * and the birth date, and AC-01's factory for a registered patient. The columns still unmapped (the suspension
+ * columns, {@code last_login_at}, the timestamps) are nullable or have a default, so {@code validate} and inserts are
+ * fine.
  */
 @Entity
 @Table(schema = "identity", name = "account")
@@ -34,8 +37,20 @@ public class Account {
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;
 
+    @Column(name = "phone", length = 16)
+    private String phone;
+
     @Column(name = "password_hash", length = 100)
     private String passwordHash;
+
+    @Column(name = "first_name", length = 60)
+    private String firstName;
+
+    @Column(name = "family_name", length = 60)
+    private String familyName;
+
+    @Column(name = "birth_date")
+    private LocalDate birthDate;
 
     @Column(name = "language", nullable = false, length = 2)
     private String language;
@@ -72,6 +87,26 @@ public class Account {
         return account;
     }
 
+    /**
+     * AC-01 (state diagrams 1.3): a registered patient, created when the registration's challenge is verified
+     * (OT-02, EP-007). Active, with the password hash, names, phone, language and optional birth date the
+     * registration waited with. The email is not verified yet (log 4.7: the account can log in and book before), and
+     * there is no setup step for a patient, so {@code setup_completed_at} stays null.
+     */
+    public static Account patient(PatientRegistration registration) {
+        Account account = new Account();
+        account.role = Role.PATIENT;
+        account.email = registration.email();
+        account.phone = registration.phone();
+        account.passwordHash = registration.passwordHash();
+        account.firstName = registration.firstName();
+        account.familyName = registration.familyName();
+        account.birthDate = registration.birthDateValue();
+        account.language = registration.language();
+        account.status = AccountStatus.ACTIVE;
+        return account;
+    }
+
     public Long getId() {
         return id;
     }
@@ -86,6 +121,22 @@ public class Account {
 
     public Instant getEmailVerifiedAt() {
         return emailVerifiedAt;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public String getFamilyName() {
+        return familyName;
+    }
+
+    public LocalDate getBirthDate() {
+        return birthDate;
     }
 
     public String getPasswordHash() {

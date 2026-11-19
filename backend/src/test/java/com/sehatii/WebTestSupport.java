@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -150,7 +151,7 @@ public class WebTestSupport {
     /**
      * Accounts and sessions for the tests: fake data only (test plan 1.1, section 6). It remembers the accounts it
      * creates, and {@link WebTestBase} deletes them after each test with {@link #deleteCreated()} (test plan 1.1,
-     * section 5; S7-24, PROPOSAL, recommended A).
+     * section 5; S7-24 A).
      */
     public static class Accounts {
 
@@ -164,6 +165,8 @@ public class WebTestSupport {
                 "identity.channel_preference", "identity.patient_profile");
 
         private final Set<Long> created = ConcurrentHashMap.newKeySet();
+        private final Set<String> trackedPhones = ConcurrentHashMap.newKeySet();
+        private final Set<String> trackedEmails = ConcurrentHashMap.newKeySet();
         private final JdbcTemplate jdbc;
         private final SessionService sessions;
 
@@ -190,21 +193,59 @@ public class WebTestSupport {
         }
 
         /**
-         * Deletes the accounts this helper created since the last call, with their rows in
-         * {@link #ACCOUNT_CHILDREN}; the number of accounts deleted. The ids come from the database, never from
-         * input, so they are written into the statements as numbers.
+         * Slice 1: a phone and an email a test uses through the API (registration, the OTP), told to the helper before
+         * the call, so the rows the call makes are deleted after the test even if it fails: the account found by that
+         * email or phone, with its rows, and the phone's OTP challenges and proofs (skeleton guide 28.3). Either may
+         * be null.
+         */
+        public void track(String phoneE164, String email) {
+            if (phoneE164 != null) {
+                trackedPhones.add(phoneE164);
+            }
+            if (email != null) {
+                trackedEmails.add(email.toLowerCase(Locale.ROOT));
+            }
+        }
+
+        /**
+         * Deletes the accounts this helper created since the last call, and those found by a {@link #track tracked}
+         * email or phone, with their rows in {@link #ACCOUNT_CHILDREN} and the rows other modules keep about them
+         * (audit entries they made, deliveries and inbox messages addressed to them, event publications naming
+         * them); then the tracked phones' OTP challenges and proofs. Returns the number of accounts deleted. The ids
+         * come from the database, never from input, so they are written into the statements as numbers.
          */
         public int deleteCreated() {
-            if (created.isEmpty()) {
-                return 0;
+            for (String email : trackedEmails) {
+                created.addAll(jdbc.queryForList("select id from identity.account where lower(email) = ?", Long.class,
+                        email));
             }
-            List<Long> ids = List.copyOf(created);
-            String in = ids.stream().map(String::valueOf).collect(Collectors.joining(", "));
-            for (String table : ACCOUNT_CHILDREN) {
-                jdbc.update("delete from " + table + " where account_id in (" + in + ")");
+            for (String phone : trackedPhones) {
+                created.addAll(jdbc.queryForList("select id from identity.account where phone = ?", Long.class, phone));
             }
-            int deleted = jdbc.update("delete from identity.account where id in (" + in + ")");
-            created.removeAll(ids);
+            int deleted = 0;
+            if (!created.isEmpty()) {
+                List<Long> ids = List.copyOf(created);
+                String in = ids.stream().map(String::valueOf).collect(Collectors.joining(", "));
+                jdbc.update("delete from audit.audit_entry where actor_account_id in (" + in + ")");
+                jdbc.update("delete from notification.delivery where recipient_kind = 'ACCOUNT' and recipient_id in ("
+                        + in + ")");
+                jdbc.update("delete from notification.inbox_message where account_id in (" + in + ")");
+                for (Long id : ids) {
+                    jdbc.update("delete from public.event_publication where serialized_event ~ ?",
+                            "\"accountId\":" + id + "[,}]");
+                }
+                for (String table : ACCOUNT_CHILDREN) {
+                    jdbc.update("delete from " + table + " where account_id in (" + in + ")");
+                }
+                deleted = jdbc.update("delete from identity.account where id in (" + in + ")");
+                created.removeAll(ids);
+            }
+            for (String phone : trackedPhones) {
+                jdbc.update("delete from identity.otp_challenge where phone = ?", phone);
+                jdbc.update("delete from identity.otp_proof where phone = ?", phone);
+            }
+            trackedPhones.clear();
+            trackedEmails.clear();
             return deleted;
         }
 

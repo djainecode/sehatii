@@ -10,7 +10,7 @@ spring:
     host: ${SPRING_MAIL_HOST:mailpit}
 
 server:
-  # Behind the tunnel and the reverse proxy (deployment 1.0, section 1; log 16.6, 16.4; S7-18, PROPOSAL; guide
+  # Behind the tunnel and the reverse proxy (deployment 1.0, section 1; log 16.6, 16.4; S7-18 A; guide
   # section 21). TLS ends at the tunnel, so the backend learns the client's scheme and address from the proxy's
   # X-Forwarded-Proto and X-Forwarded-For, through Tomcat's RemoteIpValve, and trusts them only from the addresses
   # below: loopback (the proxy and the tunnel's agent on the laptop) and Docker's own networks (how the laptop

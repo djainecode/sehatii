@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
  *       Here each test is independent: it makes the rows it needs (the spike's practitioner fixtures, then the rows
  *       an earlier check had left), then runs the statement under test.</li>
  *   <li>Each test runs in a transaction that rolls back ({@code @Transactional} on a test), so nothing stays in the
- *       shared database (test plan 1.1, section 5; S7-24, PROPOSAL, recommended A). {@link #nothingStayed()} checks
+ *       shared database (test plan 1.1, section 5; S7-24 A). {@link #nothingStayed()} checks
  *       that after every test.</li>
  *   <li>A refusal is checked by its SQLSTATE, as the script did, and also by the constraint's name, read from
  *       PostgreSQL's error field ({@link ViolatedConstraint}), so a 23514 from the wrong check can't pass. The names

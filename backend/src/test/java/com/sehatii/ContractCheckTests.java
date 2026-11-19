@@ -85,8 +85,10 @@ class ContractCheckTests extends DatabaseTestBase {
         Files.writeString(REPORT.resolve("report.txt"), report, StandardCharsets.UTF_8);
         System.out.println("T-9001 " + summary);
 
-        assertThat(listed).as("the five operations step 7 exposes (S7-06 A)")
-                .containsExactly("getCsrfToken", "refreshSession", "logout", "listSimulatedSms", "clearSimulatedSms");
+        assertThat(listed).as("step 7's five operations (S7-06 A), then each slice's as it lands (slice 1, D1: EP-002,"
+                + " EP-006, EP-007)")
+                .containsExactly("getCsrfToken", "refreshSession", "logout", "listSimulatedSms", "clearSimulatedSms",
+                        "getMe", "startRegistration", "verifyRegistration");
         assertThat(problems).as(report).isEmpty();
     }
 
