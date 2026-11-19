@@ -82,6 +82,12 @@ sehatii:
   jwt:
     private-key: ${SEHATII_JWT_PRIVATE_KEY:}
     public-key: ${SEHATII_JWT_PUBLIC_KEY:}
+  # The OTP's HMAC key (S5-21 b; security summary 1.2, section 6; identity.internal.application.OtpCodes): 32 random
+  # bytes or more, base64, from backend/.env in dev (GenerateDevSecrets writes it) and from the environment in the
+  # demo (compose.yaml passes it). No default: startup stops with a clear message if it's missing. Only the test
+  # profile generates a throwaway key in memory (application-test.yml). Slice 1, D1.
+  otp:
+    hmac-key: ${SEHATII_OTP_HMAC_KEY:}
   # The first admin (AC-07 in state diagrams 1.3; security summary 1.2; log 11.4, FR-ADM-06; CN7-12). Created at
   # startup, set up, only if no account with role ADMIN exists; no link, no EV-06, no email. Read from D4 on. Here
   # there is no default: the dev and test profiles carry throwaway values, and the demo profile and any real

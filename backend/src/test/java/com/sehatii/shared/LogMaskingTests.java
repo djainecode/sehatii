@@ -12,6 +12,7 @@ import com.sehatii.WebTestSupport;
 import com.sehatii.identity.internal.domain.Account;
 import com.sehatii.identity.internal.persistence.AccountRepository;
 import com.sehatii.identity.internal.security.SessionCookies;
+import com.sehatii.notification.internal.sms.SimulatedSmsGateway;
 import com.sehatii.scheduling.internal.application.BookingRequest;
 import com.sehatii.scheduling.internal.application.BookingService;
 import com.sehatii.scheduling.internal.domain.OfferingType;
@@ -30,6 +31,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.env.Environment;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
@@ -42,7 +44,7 @@ import org.springframework.test.web.servlet.MvcResult;
  * a simulated SMS holding a code, a booking, a booking refused by the exclusion constraint without the lock, a
  * duplicate email refused by the database (whose PostgreSQL message would quote the email, if the driver's detail
  * weren't off), and an unexpected 500 with its stack trace. Then it searches everything printed for each secret.
- * Slice 1 adds its login and OTP to this test.
+ * Slice 1 adds its OTP (D1: a registration over HTTP, start and verify) and its login (D2) to this test (S7-27 A).
  */
 @ExtendWith(OutputCaptureExtension.class)
 class LogMaskingTests extends WebTestBase {
@@ -120,6 +122,40 @@ class LogMaskingTests extends WebTestBase {
         MvcResult boom = mvc.perform(get("/api/v1/me/t-boom").cookie(accounts.accessOnly(patient)))
                 .andExpect(status().isInternalServerError()).andReturn();
         String boomRequestId = boom.getResponse().getHeader(RequestId.HEADER);
+
+        // slice 1, D1 (S7-27 A): a registration with its OTP over HTTP. The typed phone, the email, the password,
+        // the code, the challenge's handle and the new session's cookies never reach the log.
+        String regPhone = "+2136678" + String.format("%05d", ThreadLocalRandom.current().nextInt(100_000));
+        String regNational = "0" + regPhone.substring(4);
+        String regEmail = "t9003-" + UUID.randomUUID() + "@test.local";
+        String regPassword = "T9003-" + UUID.randomUUID().toString().substring(0, 12);
+        accounts.track(regPhone, regEmail);
+        try {
+            MvcResult started = mvc.perform(post("/api/v1/auth/registration/start")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"firstName\":\"Log\",\"familyName\":\"Masking\",\"phone\":\"" + regNational
+                                    + "\",\"email\":\"" + regEmail + "\",\"password\":\"" + regPassword
+                                    + "\",\"language\":\"en\",\"birthDate\":null}")
+                            .cookie(WebTestSupport.csrfCookie())
+                            .header(WebTestSupport.CSRF_HEADER, WebTestSupport.CSRF_VALUE))
+                    .andExpect(status().isCreated()).andReturn();
+            String challengeId = JsonPath.read(started.getResponse().getContentAsString(), "$.challengeId");
+            String regSms = ((SimulatedSmsGateway) sms).newestFirst(null, regPhone, 1).get(0).text();
+            String regCode = regSms.replaceAll("^.*\\b([0-9]{6})\\b.*$", "$1");
+            MvcResult verified = mvc.perform(post("/api/v1/auth/registration/verify")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"challengeId\":\"" + challengeId + "\",\"code\":\"" + regCode + "\"}")
+                            .cookie(WebTestSupport.csrfCookie())
+                            .header(WebTestSupport.CSRF_HEADER, WebTestSupport.CSRF_VALUE))
+                    .andExpect(status().isCreated()).andReturn();
+            secrets.addAll(List.of(regPhone, regNational, regPhone.substring(4), regEmail, regEmail.toUpperCase(),
+                    regPassword, regCode, challengeId));
+            for (String name : List.of(SessionCookies.ACCESS, SessionCookies.REFRESH)) {
+                secrets.add(verified.getResponse().getCookie(name).getValue());
+            }
+        } finally {
+            ((SimulatedSmsGateway) sms).clear();
+        }
 
         String all = output.getAll();
         for (String secret : secrets) {

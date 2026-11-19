@@ -12,4 +12,7 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     /** BR-02: emails are unique whatever their case ({@code account_email_uq} is on {@code lower(email)}). */
     boolean existsByEmailIgnoreCase(String email);
+
+    /** BR-02: phones are unique across all accounts, in E.164 ({@code account_phone_uq}). */
+    boolean existsByPhone(String phone);
 }

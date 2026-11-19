@@ -7,3 +7,6 @@ refreshSession        # EP-004
 logout                # EP-005
 listSimulatedSms      # EP-021
 clearSimulatedSms     # EP-022
+getMe                 # EP-002 (slice 1, D1)
+startRegistration     # EP-006 (slice 1, D1)
+verifyRegistration    # EP-007 (slice 1, D1)

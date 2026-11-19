@@ -1,17 +1,14 @@
 package com.sehatii.shared;
 
-/** 429 RATE_LIMITED with Retry-After (S-5, NFR-SEC-04, log 16.4). Thrown by {@link RateLimiter}. */
-public class RateLimitedException extends CodedException {
+import java.util.Map;
 
-    private final long retryAfterSeconds;
+/**
+ * 429 RATE_LIMITED with Retry-After (S-5, NFR-SEC-04, log 16.4). Thrown by {@link RateLimiter}. Since slice 1 it is
+ * one kind of {@link RetryLaterException}, which carries the wait for the global handler.
+ */
+public class RateLimitedException extends RetryLaterException {
 
     public RateLimitedException(String message, long retryAfterSeconds) {
-        super(ErrorCode.RATE_LIMITED, message);
-        this.retryAfterSeconds = Math.max(1, retryAfterSeconds);
-    }
-
-    /** Whole seconds until a request may succeed, at least 1: the {@code Retry-After} header's value. */
-    public long retryAfterSeconds() {
-        return retryAfterSeconds;
+        super(ErrorCode.RATE_LIMITED, message, Map.of(), retryAfterSeconds);
     }
 }
