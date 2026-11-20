@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The session summary of EP-002, and the body EP-007 (and EP-003 from D2) answers (contract 1.1,
+ * The session summary of EP-002, and the body EP-003 and EP-007 answer (contract 1.1,
  * {@code AccountSummary}; CV-10.3; FR-ACC-06, FR-ACC-08). Identity owns every account's display name: a patient's from
  * registration, a doctor's set by practitioner at approval (EP-054), an admin has none (W-25).
  */

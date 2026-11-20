@@ -37,6 +37,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -63,6 +64,9 @@ public class WebTestSupport {
     /** The CSRF pair the tests send: the same value in the cookie and the header (CV-10.3). */
     public static final String CSRF_VALUE = "test-csrf-token-value";
     public static final String CSRF_HEADER = "X-XSRF-TOKEN";
+
+    /** The password of {@link Accounts#createWithPassword} accounts (fake data, test plan 1.1 section 6). */
+    public static final String PASSWORD = "TestPass-2026";
 
     public static Cookie csrfCookie() {
         return new Cookie("XSRF-TOKEN", CSRF_VALUE);
@@ -152,10 +156,16 @@ public class WebTestSupport {
      * Accounts and sessions for the tests: fake data only (test plan 1.1, section 6). It remembers the accounts it
      * creates, and {@link WebTestBase} deletes them after each test with {@link #deleteCreated()} (test plan 1.1,
      * section 5; S7-24 A).
+     *
+     * <p>Slice 1, D2: accounts with a password, a suspension, and a remote address per test. The login limits' buckets
+     * live in the shared context and outlive a test, and MockMvc sends everything from 127.0.0.1, so a test that logs
+     * in takes its own address from {@link #newRemoteAddress()}; the audit entries written from that address are
+     * deleted after the test like its accounts.
      */
     public static class Accounts {
 
         private static final AtomicInteger PHONE = new AtomicInteger((int) (System.nanoTime() % 1_000_000));
+        private static final AtomicInteger ADDRESS = new AtomicInteger((int) (System.nanoTime() % 4_000_000));
 
         /**
          * identity's tables that point at an account, children first (V003): every one has an {@code account_id}
@@ -167,12 +177,16 @@ public class WebTestSupport {
         private final Set<Long> created = ConcurrentHashMap.newKeySet();
         private final Set<String> trackedPhones = ConcurrentHashMap.newKeySet();
         private final Set<String> trackedEmails = ConcurrentHashMap.newKeySet();
+        private final Set<String> trackedAddresses = ConcurrentHashMap.newKeySet();
         private final JdbcTemplate jdbc;
         private final SessionService sessions;
+        private final PasswordEncoder passwords;
+        private volatile String passwordHash;
 
-        Accounts(JdbcTemplate jdbc, SessionService sessions) {
+        Accounts(JdbcTemplate jdbc, SessionService sessions, PasswordEncoder passwords) {
             this.jdbc = jdbc;
             this.sessions = sessions;
+            this.passwords = passwords;
         }
 
         /** A new active account of this role (PATIENT, DOCTOR or ADMIN); its id. */
@@ -190,6 +204,53 @@ public class WebTestSupport {
             }
             created.add(id);
             return id;
+        }
+
+        /**
+         * A new active account of this role whose password is {@link WebTestSupport#PASSWORD}, hashed by the
+         * application's encoder (bcrypt, strength 12; the hash is made once per run). A doctor or an admin is set up
+         * ({@code setup_completed_at}), as after AC-04 or AC-07; a patient has no setup step (AC-01). Its id.
+         */
+        public long createWithPassword(String role) {
+            long id = create(role);
+            String hash = passwordHash;
+            if (hash == null) {
+                synchronized (this) {
+                    if (passwordHash == null) {
+                        passwordHash = passwords.encode(PASSWORD);
+                    }
+                    hash = passwordHash;
+                }
+            }
+            jdbc.update("update identity.account set password_hash = ?, setup_completed_at = case when role = 'PATIENT'"
+                    + " then null else now() end where id = ?", hash, id);
+            return id;
+        }
+
+        /** AC-05's columns, set directly (admin suspension is EP-156, slice 11): suspended by the first admin. */
+        public void suspend(long accountId) {
+            jdbc.update("update identity.account set status = 'SUSPENDED', suspended_at = now(),"
+                    + " suspended_by_account_id = (select min(id) from identity.account where role = 'ADMIN'"
+                    + " and id <> ?), suspension_reason = 'Suspended by a test' where id = ?", accountId, accountId);
+        }
+
+        public String emailOf(long accountId) {
+            return jdbc.queryForObject("select email from identity.account where id = ?", String.class, accountId);
+        }
+
+        public String phoneOf(long accountId) {
+            return jdbc.queryForObject("select phone from identity.account where id = ?", String.class, accountId);
+        }
+
+        /**
+         * A remote address of the 10.0.0.0/8 range no other test of this run uses, for MockMvc's
+         * {@code request.setRemoteAddr}. The audit entries with this address are deleted after the test.
+         */
+        public String newRemoteAddress() {
+            int n = ADDRESS.incrementAndGet() & 0xFFFFFF;
+            String address = "10." + (n >> 16 & 0xFF) + "." + (n >> 8 & 0xFF) + "." + (n & 0xFF);
+            trackedAddresses.add(address);
+            return address;
         }
 
         /**
@@ -211,8 +272,10 @@ public class WebTestSupport {
          * Deletes the accounts this helper created since the last call, and those found by a {@link #track tracked}
          * email or phone, with their rows in {@link #ACCOUNT_CHILDREN} and the rows other modules keep about them
          * (audit entries they made, deliveries and inbox messages addressed to them, event publications naming
-         * them); then the tracked phones' OTP challenges and proofs. Returns the number of accounts deleted. The ids
-         * come from the database, never from input, so they are written into the statements as numbers.
+         * them); then the tracked phones' OTP challenges and proofs, and the audit entries written from a
+         * {@link #newRemoteAddress() test address} or naming a tracked email without an account (a failed login).
+         * Returns the number of accounts deleted. The ids come from the database, never from input, so they are
+         * written into the statements as numbers.
          */
         public int deleteCreated() {
             for (String email : trackedEmails) {
@@ -244,8 +307,15 @@ public class WebTestSupport {
                 jdbc.update("delete from identity.otp_challenge where phone = ?", phone);
                 jdbc.update("delete from identity.otp_proof where phone = ?", phone);
             }
+            for (String email : trackedEmails) {
+                jdbc.update("delete from audit.audit_entry where lower(actor_email) = ?", email);
+            }
+            for (String address : trackedAddresses) {
+                jdbc.update("delete from audit.audit_entry where ip = ?", address);
+            }
             trackedPhones.clear();
             trackedEmails.clear();
+            trackedAddresses.clear();
             return deleted;
         }
 

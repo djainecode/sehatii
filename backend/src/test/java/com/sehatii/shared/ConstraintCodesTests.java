@@ -20,13 +20,14 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 /**
  * T-2104, OP-05 check 5 (migrations notes 1.3, section 8, item 6): constraint names mapped to error codes, read
- * from PostgreSQL's structured error field, not from the message text (your review of D2).
+ * from PostgreSQL's structured error field, not from the message text, which depends on the server's language.
  * <ol>
  *   <li>Every constraint the table maps exists in the schema under that name.</li>
- *   <li>The fallback without the lock (your review of D2): two overlapping appointments inserted with no advisory
- *       lock, so the second one reaches the exclusion constraint. It fails with 23P01 on
+ *   <li>The fallback without the lock (the constraint is the guarantee, log 6.4): two overlapping appointments
+ *       inserted with no advisory lock, so the second one reaches the exclusion constraint. It fails with 23P01 on
  *       {@code appointment_no_overlap_ex} and maps to SLOT_TAKEN. Hibernate 7.4.5 converts it to its
- *       {@code ConstraintViolationException} with a null constraint name: the finding of D2, now shown.</li>
+ *       {@code ConstraintViolationException} with a null constraint name, which is why ViolatedConstraint reads the
+ *       driver's field.</li>
  *   <li>The same path over HTTP, through the global handler: 409 SLOT_TAKEN in CV-09's shape.</li>
  *   <li>A unique index through plain JDBC: {@code account_email_uq} maps to EMAIL_TAKEN.</li>
  *   <li>A constraint nobody mapped gives no code (the handler answers 500: it's a bug).</li>

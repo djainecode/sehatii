@@ -44,7 +44,8 @@ import org.springframework.test.web.servlet.MvcResult;
  * a simulated SMS holding a code, a booking, a booking refused by the exclusion constraint without the lock, a
  * duplicate email refused by the database (whose PostgreSQL message would quote the email, if the driver's detail
  * weren't off), and an unexpected 500 with its stack trace. Then it searches everything printed for each secret.
- * Slice 1 adds its OTP (D1: a registration over HTTP, start and verify) and its login (D2) to this test (S7-27 A).
+ * Slice 1 adds its OTP (D1: a registration over HTTP, start and verify) and its login (D2: by email and by phone, a
+ * wrong password, an unknown email and an unknown phone) to this test (S7-27 A).
  */
 @ExtendWith(OutputCaptureExtension.class)
 class LogMaskingTests extends WebTestBase {
@@ -156,6 +157,47 @@ class LogMaskingTests extends WebTestBase {
         } finally {
             ((SimulatedSmsGateway) sms).clear();
         }
+
+        // slice 1, D2 (S7-27 A): a login by email, one by phone, a wrong password, an unknown email and an unknown
+        // phone, over HTTP from one test address. The typed logins, the passwords and the session's cookies never
+        // reach the log.
+        long loginAccount = accounts.createWithPassword("PATIENT");
+        String loginEmail = accounts.emailOf(loginAccount);
+        String loginPhone = accounts.phoneOf(loginAccount);
+        String loginNational = "0" + loginPhone.substring(4);
+        String wrongPassword = "T9003-wrong-" + UUID.randomUUID().toString().substring(0, 8);
+        String unknownEmail = "t9003-nobody-" + UUID.randomUUID() + "@test.local";
+        String unknownPhone = "0667 5" + String.format("%01d", ThreadLocalRandom.current().nextInt(10)) + " "
+                + String.format("%02d", ThreadLocalRandom.current().nextInt(100)) + " "
+                + String.format("%02d", ThreadLocalRandom.current().nextInt(100));
+        accounts.track(null, unknownEmail);
+        String address = accounts.newRemoteAddress();
+        List<String[]> attempts = List.of(new String[] { loginEmail, WebTestSupport.PASSWORD },
+                new String[] { loginNational, WebTestSupport.PASSWORD }, new String[] { loginEmail, wrongPassword },
+                new String[] { unknownEmail, wrongPassword }, new String[] { unknownPhone, wrongPassword });
+        for (String[] attempt : attempts) {
+            MvcResult answer = mvc.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"login\":\"" + attempt[0] + "\",\"password\":\"" + attempt[1] + "\"}")
+                            .cookie(WebTestSupport.csrfCookie())
+                            .header(WebTestSupport.CSRF_HEADER, WebTestSupport.CSRF_VALUE)
+                            .with(request -> {
+                                request.setRemoteAddr(address);
+                                return request;
+                            }))
+                    .andReturn();
+            for (String name : List.of(SessionCookies.ACCESS, SessionCookies.REFRESH)) {
+                Cookie set = answer.getResponse().getCookie(name);
+                if (set != null) {
+                    secrets.add(set.getValue());
+                }
+            }
+        }
+        assertThat(jdbc.queryForObject("select count(*) from audit.audit_entry where ip = ?", Integer.class, address))
+                .as("two LOGIN_SUCCEEDED and three LOGIN_FAILED").isEqualTo(5);
+        secrets.addAll(List.of(loginEmail, loginEmail.toUpperCase(), loginPhone, loginNational,
+                loginPhone.substring(4), WebTestSupport.PASSWORD, wrongPassword, unknownEmail, unknownPhone,
+                unknownPhone.replace(" ", "")));
 
         String all = output.getAll();
         for (String secret : secrets) {
