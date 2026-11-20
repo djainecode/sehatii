@@ -86,9 +86,9 @@ class ContractCheckTests extends DatabaseTestBase {
         System.out.println("T-9001 " + summary);
 
         assertThat(listed).as("step 7's five operations (S7-06 A), then each slice's as it lands (slice 1, D1: EP-002,"
-                + " EP-006, EP-007)")
+                + " EP-006, EP-007; D2: EP-003)")
                 .containsExactly("getCsrfToken", "refreshSession", "logout", "listSimulatedSms", "clearSimulatedSms",
-                        "getMe", "startRegistration", "verifyRegistration");
+                        "getMe", "startRegistration", "verifyRegistration", "login");
         assertThat(problems).as(report).isEmpty();
     }
 

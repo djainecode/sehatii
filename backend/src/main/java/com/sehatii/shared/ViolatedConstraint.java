@@ -11,8 +11,8 @@ import org.postgresql.util.ServerErrorMessage;
  *
  * <p>It reads the server's structured error field, {@code ServerErrorMessage.getConstraint()} of pgjdbc's
  * {@link PSQLException}: the "constraint name" field of PostgreSQL's error protocol, which doesn't depend on the
- * server's {@code lc_messages}. (D2 parsed the English message text; your review of D2 asked for this.) That's why
- * the driver is a compile dependency since D3.
+ * server's {@code lc_messages}, so no message text is parsed. That's why the driver is a compile dependency (OP-05
+ * check 5).
  *
  * <p>It doesn't use Hibernate's {@code ConstraintViolationException.getConstraintName()}: Hibernate 7.4.5's
  * PostgreSQL dialect fills it for 23505, 23514 and 23503 only, so it is null for an exclusion violation (23P01),

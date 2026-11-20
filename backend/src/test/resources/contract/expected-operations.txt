@@ -10,3 +10,4 @@ clearSimulatedSms     # EP-022
 getMe                 # EP-002 (slice 1, D1)
 startRegistration     # EP-006 (slice 1, D1)
 verifyRegistration    # EP-007 (slice 1, D1)
+login                 # EP-003 (slice 1, D2)
