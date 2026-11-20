@@ -24,10 +24,14 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -70,7 +74,8 @@ import org.springframework.web.bind.annotation.RestController;
  * exposes an operation outside the contract). That's why the contract check stays on {@link DatabaseTestBase}.
  */
 @TestConfiguration(proxyBeanMethods = false)
-@Import({ WebTestSupport.ProbeController.class, WebTestSupport.ProbeService.class, WebTestSupport.Accounts.class })
+@Import({ WebTestSupport.ProbeController.class, WebTestSupport.ProbeService.class, WebTestSupport.Accounts.class,
+        WebTestSupport.GuestBookings.class })
 public class WebTestSupport {
 
     /** The CSRF pair the tests send: the same value in the cookie and the header (CV-10.3). */
@@ -463,6 +468,108 @@ public class WebTestSupport {
 
         public Cookie accessOnly(long accountId) {
             return session(accountId)[0];
+        }
+    }
+
+    /**
+     * Slice 1: guest bookings made directly in the tables, because the guest booking itself (EP-111) comes in slice 7.
+     * Each is a GUEST profile with its own phone and language (identity), a GUEST appointment far in the future for a
+     * doctor id no other booking uses, and a MANAGE link whose token the test gets back (scheduling). Everything made
+     * here, with the challenges of its phones, is deleted after the test ({@link WebTestBase}).
+     */
+    public static class GuestBookings {
+
+        /** One guest booking: the ids, the phone (E.164) and the manage token as a link would carry it. */
+        public record Booking(long appointmentId, long profileId, String phone, String manageToken) {
+        }
+
+        private static final SecureRandom RANDOM = new SecureRandom();
+        private static final AtomicInteger SEQUENCE = new AtomicInteger((int) (System.nanoTime() % 100_000));
+
+        private final Set<Long> appointments = ConcurrentHashMap.newKeySet();
+        private final Set<Long> profiles = ConcurrentHashMap.newKeySet();
+        private final Set<String> phones = ConcurrentHashMap.newKeySet();
+        private final JdbcTemplate jdbc;
+
+        GuestBookings(JdbcTemplate jdbc) {
+            this.jdbc = jdbc;
+        }
+
+        /** A fresh fake guest phone in E.164 (+2136677xxxxx, a range the other helpers don't use). */
+        public String newPhone() {
+            return "+2136677" + String.format("%05d", SEQUENCE.incrementAndGet() % 100_000);
+        }
+
+        /** A CONFIRMED guest booking for a new phone, its profile in French. */
+        public Booking create() {
+            return create(newPhone(), "CONFIRMED");
+        }
+
+        /**
+         * A guest booking for this phone in this status (one active booking per phone, BR-07: give a past status such
+         * as COMPLETED for a second booking of the same phone).
+         */
+        public Booking create(String phone, String status) {
+            phones.add(phone);
+            int n = SEQUENCE.incrementAndGet();
+            long profileId = jdbc.queryForObject("insert into identity.patient_profile (kind, first_name, family_name,"
+                    + " phone, language) values ('GUEST', 'Test', 'Guest', ?, 'fr') returning id", Long.class, phone);
+            profiles.add(profileId);
+            Instant start = Instant.parse("2031-01-06T08:00:00Z").plus(Duration.ofMinutes(30L * (n % 100_000)));
+            long appointmentId = jdbc.queryForObject("insert into scheduling.appointment (doctor_id, offering_id,"
+                    + " offering_type, duration_minutes, start_at, end_at, status, origin, patient_profile_id,"
+                    + " guest_phone, idempotency_key) values (?, 1, 'CABINET', 20, ?, ?, ?, 'GUEST', ?, ?,"
+                    + " gen_random_uuid()) returning id", Long.class, 8_000_000L + n, utc(start),
+                    utc(start.plus(Duration.ofMinutes(20))), status, profileId, phone);
+            appointments.add(appointmentId);
+            return new Booking(appointmentId, profileId, phone, addLink(appointmentId, "MANAGE", null));
+        }
+
+        /** Another link of this appointment (MANAGE, or ATTENDANCE with its expiry); its token. */
+        public String addLink(long appointmentId, String kind, Instant expiresAt) {
+            byte[] raw = new byte[32];
+            RANDOM.nextBytes(raw);
+            String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+            jdbc.update("insert into scheduling.appointment_link (appointment_id, kind, token_hash, expires_at)"
+                    + " values (?, ?, ?, ?)", appointmentId, kind, sha256(raw), expiresAt == null ? null
+                    : utc(expiresAt));
+            return token;
+        }
+
+        /** Revokes every link of the appointment (as a cancellation by the doctor would, later). */
+        public void revokeLinks(long appointmentId) {
+            jdbc.update("update scheduling.appointment_link set revoked_at = now() where appointment_id = ?",
+                    appointmentId);
+        }
+
+        /** Deletes what this helper made since the last call, with the challenges of its phones. */
+        public void deleteCreated() {
+            for (Long id : List.copyOf(appointments)) {
+                jdbc.update("delete from scheduling.appointment_link where appointment_id = ?", id);
+                jdbc.update("delete from scheduling.appointment where id = ?", id);
+                appointments.remove(id);
+            }
+            for (Long id : List.copyOf(profiles)) {
+                jdbc.update("delete from identity.patient_profile where id = ?", id);
+                profiles.remove(id);
+            }
+            for (String phone : List.copyOf(phones)) {
+                jdbc.update("delete from identity.otp_challenge where phone = ?", phone);
+                jdbc.update("delete from identity.otp_proof where phone = ?", phone);
+                phones.remove(phone);
+            }
+        }
+
+        private static byte[] sha256(byte[] raw) {
+            try {
+                return MessageDigest.getInstance("SHA-256").digest(raw);
+            } catch (NoSuchAlgorithmException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        private static java.time.OffsetDateTime utc(Instant instant) {
+            return java.time.OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
         }
     }
 

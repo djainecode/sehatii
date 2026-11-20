@@ -1,0 +1,39 @@
+package com.sehatii.identity.internal.application;
+
+import com.sehatii.identity.PatientProfileView;
+import com.sehatii.identity.PatientProfiles;
+import java.util.Collection;
+import java.util.List;
+import java.util.stream.Collectors;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** IF-03's read (module map 1.2, section 3): patient profiles by id, in one query. */
+@Service
+class PatientProfileDirectory implements PatientProfiles {
+
+    private final JdbcTemplate jdbc;
+
+    PatientProfileDirectory(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PatientProfileView> profiles(Collection<Long> profileIds) {
+        if (profileIds.isEmpty()) {
+            return List.of();
+        }
+        // the ids are longs, so they are written into the statement as numbers
+        String in = profileIds.stream().map(String::valueOf).collect(Collectors.joining(", "));
+        return jdbc.query("select id, kind, account_id, first_name, family_name, phone, email, language"
+                + " from identity.patient_profile where id in (" + in + ")", (rs, n) -> {
+                    long account = rs.getLong("account_id");
+                    Long accountId = rs.wasNull() ? null : account;
+                    return new PatientProfileView(rs.getLong("id"), rs.getString("kind"), accountId,
+                            rs.getString("first_name"), rs.getString("family_name"), rs.getString("phone"),
+                            rs.getString("email"), rs.getString("language"));
+                });
+    }
+}

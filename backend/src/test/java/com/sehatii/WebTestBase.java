@@ -50,6 +50,9 @@ public abstract class WebTestBase {
     @Autowired
     protected WebTestSupport.RecordingMailSender mail;
 
+    @Autowired
+    protected WebTestSupport.GuestBookings guests;
+
     /** JUnit runs a subclass's own {@code @AfterEach} methods before this one. */
     @AfterEach
     protected void putTheSharedStateBack() {
@@ -57,5 +60,6 @@ public abstract class WebTestBase {
         clock.reset();
         devTools.reset();
         accounts.deleteCreated();
+        guests.deleteCreated();
     }
 }
