@@ -38,11 +38,12 @@ import org.springframework.security.web.csrf.CsrfFilter;
  * {@link AccessCookieFilter}, placed after the CSRF filter. No HTTP session, no form login, no basic auth, and
  * Spring's own {@code /logout} is off: EP-005 is ours.
  *
- * <p><b>Prefixes</b> (permissions 1.8, sections 1 and 2): {@code /api/v1/me/**} any account,
- * {@code /patient/**} PATIENT, {@code /practice/**} DOCTOR, {@code /admin/**} ADMIN; {@code /auth/**},
- * {@code GET /me} and {@code /guest/**} are open. EP-020 issues the guest session, {@code SEHATII_GS}, in slice 1;
- * the rule for {@code /guest/appointments/**} comes with the first endpoint there, EP-108, in slice 6. Deny by default (log 16.2): a path no rule names is refused, 401 without a
- * session and 403 with one, so a slice that adds a public endpoint adds its pattern to {@link #PUBLIC_PATHS}.
+ * <p><b>Prefixes</b> (permissions 1.8, sections 1 and 2): {@code /api/v1/me/**} any account, {@code /patient/**}
+ * PATIENT, {@code /practice/**} DOCTOR, {@code /admin/**} ADMIN; {@code /auth/**}, {@code GET /me},
+ * {@code /guest/**} and {@code /links/**} (OWN-08: the token alone authorizes) are open. EP-020 issues the guest
+ * session, {@code SEHATII_GS}, in slice 1; the rule for {@code /guest/appointments/**} comes with the first endpoint
+ * there, EP-108, in slice 6. Deny by default (log 16.2): a path no rule names is refused, 401 without a session and
+ * 403 with one, so a slice that adds a public endpoint adds its pattern to {@link #PUBLIC_PATHS}.
  *
  * <p><b>Developer tools</b> (log 9.7; EP-021 and EP-022's rows of permissions 1.8; guide section 17.3):
  * {@code /api/v1/dev/**} follows {@link DevTools}, read at each request. OFF: 404 from {@link DevPathsFilter},
@@ -58,11 +59,12 @@ class SecurityConfiguration {
 
     /**
      * Paths open to anyone: the auth calls, {@code GET /me} (it answers {@code authenticated: false} without a
-     * session, CV-10.3), the guest calls, and the technical ones (health, API description, Swagger UI, the error
-     * page). Each slice that adds a public endpoint adds its pattern here, in the same pull request.
+     * session, CV-10.3), the guest calls, the token links (OWN-08), and the technical ones (health, API description,
+     * Swagger UI, the error page). Each slice that adds a public endpoint adds its pattern here, in the same pull
+     * request.
      */
     static final String[] PUBLIC_PATHS = {
-            "/api/v1/auth/**", "/api/v1/me", "/api/v1/guest/**",
+            "/api/v1/auth/**", "/api/v1/me", "/api/v1/guest/**", "/api/v1/links/**",
             "/actuator/health", "/actuator/health/**", "/v3/api-docs", "/v3/api-docs/**",
             "/swagger-ui.html", "/swagger-ui/**", "/error"
     };

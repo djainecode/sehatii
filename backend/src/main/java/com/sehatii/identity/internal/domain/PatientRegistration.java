@@ -15,8 +15,8 @@ import java.time.LocalDate;
 public record PatientRegistration(String firstName, String familyName, String phone, String email, String language,
         String birthDate, String passwordHash) {
 
-    /** BR-05: the email-verification link is valid 24 hours. */
-    public static final Duration VERIFICATION_LINK_LIFETIME = Duration.ofHours(24);
+    /** BR-05: the email-verification link is valid 24 hours ({@link LinkKind#EMAIL_VERIFICATION}). */
+    public static final Duration VERIFICATION_LINK_LIFETIME = LinkKind.EMAIL_VERIFICATION.lifetime();
 
     /** The birth date, or null. */
     public LocalDate birthDateValue() {

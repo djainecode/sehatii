@@ -84,7 +84,7 @@ class AuthController {
      * the same for an unknown login as for a known one, so the limit can't tell whether an account exists. Over
      * either, 429 RATE_LIMITED with Retry-After. A body that isn't JSON at all is refused before this method (400)
      * and checks no password. Checks 6 and 7 are LoginService's. Login is open to every role: a login with a
-     * session already open replaces its cookies.
+     * session already open replaces its cookies, and the refresh token it carried is revoked (S9-11 B).
      */
     @PostMapping("/login")
     MeResponse login(@RequestBody LoginRequest body, HttpServletRequest request, HttpServletResponse response) {
@@ -94,7 +94,8 @@ class AuthController {
         if (!key.isEmpty()) {
             limiter.consume(RateLimit.LOGIN_PER_ACCOUNT, key);
         }
-        LoginService.LoggedIn in = logins.login(body.login(), body.password(), ip);
+        LoginService.LoggedIn in = logins.login(body.login(), body.password(), ip,
+                SessionCookies.read(request, SessionCookies.REFRESH));
         cookies.set(request, response, in.tokens().accessToken(), in.tokens().refreshToken());
         csrfTokens.saveToken(csrfTokens.generateToken(request), request, response);
         return me.summary(in.accountId()).map(MeResponse::of)

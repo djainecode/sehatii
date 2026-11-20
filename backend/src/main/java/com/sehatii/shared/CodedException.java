@@ -28,7 +28,7 @@ public class CodedException extends RuntimeException {
             throw new IllegalArgumentException(errorCode + " is a field code (error codes 1.7): use a field error");
         }
         this.errorCode = errorCode;
-        this.params = Map.copyOf(params);
+        this.params = Problem.copyOfParams(params);
     }
 
     /** A refusal with no subclass of its own: {@code throw CodedException.of(ErrorCode.VERSION_CONFLICT, "...")}. */

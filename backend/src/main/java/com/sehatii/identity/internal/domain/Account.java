@@ -158,4 +158,32 @@ public class Account {
     public boolean isActive() {
         return status == AccountStatus.ACTIVE;
     }
+
+    /** A doctor or admin whose setup link hasn't been used yet (state diagrams 1.3, the note on ACTIVE). */
+    public boolean isSetupPending() {
+        return role != Role.PATIENT && setupCompletedAt == null;
+    }
+
+    /** EP-011, or AC-04's setup link: the email is verified now, unless it already was. */
+    public void verifyEmail(Instant now) {
+        if (emailVerifiedAt == null) {
+            emailVerifiedAt = now;
+        }
+    }
+
+    /** EP-010: the new password's bcrypt hash (BR-05), from a reset or setup link. */
+    public void setPasswordHash(String hash) {
+        if (hash == null || hash.isBlank()) {
+            throw new IllegalArgumentException("a password hash is required");
+        }
+        this.passwordHash = hash;
+    }
+
+    /** AC-04: the setup link is used, so the setup is done and the email is verified (FR-DOC-06). */
+    public void completeSetup(Instant now) {
+        if (setupCompletedAt == null) {
+            setupCompletedAt = now;
+        }
+        verifyEmail(now);
+    }
 }

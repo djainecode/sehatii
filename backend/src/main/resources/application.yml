@@ -106,6 +106,10 @@ sehatii:
     # The sender of every email (a configuration value; the support address of the platform settings is another
     # thing, IF-12). Mailpit accepts any sender.
     from: ${SEHATII_MAIL_FROM:Sehatii <no-reply@sehatii.local>}
+  links:
+    # Where the emailed links point (CV-15: https://<host>/verify-email#t=<token>): the frontend's address, not the
+    # backend's. The default is the frontend's dev server (Vite, port 5173); set SEHATII_LINKS_BASE_URL elsewhere.
+    base-url: ${SEHATII_LINKS_BASE_URL:http://localhost:5173}
   scheduling:
     # The scheduler foundation (S5-41); false in the test profile, where job tests call the jobs themselves.
     enabled: true

@@ -77,7 +77,7 @@ class LoginServiceTests {
     @Test
     void anUnknownEmail_isCheckedAgainstTheDummyHash_andAuditedWithTheTypedEmail() {
         refusedWith(ErrorCode.INVALID_CREDENTIALS,
-                () -> logins.login(" Nobody@Test.local ", "WrongPass-1", "10.9.9.1"));
+                () -> logins.login(" Nobody@Test.local ", "WrongPass-1", "10.9.9.1", Optional.empty()));
         assertThat(encoder.checks).hasSize(1);
         assertThat(encoder.checks.get(0)).containsExactly("WrongPass-1", dummyHash);
         assertThat(audit).singleElement().satisfies(e -> {
@@ -90,7 +90,8 @@ class LoginServiceTests {
 
     @Test
     void anUnknownPhone_isCheckedAgainstTheDummyHash_andAuditedWithNoEmail() {
-        refusedWith(ErrorCode.INVALID_CREDENTIALS, () -> logins.login("0555 12 34 56", "WrongPass-1", "10.9.9.2"));
+        refusedWith(ErrorCode.INVALID_CREDENTIALS,
+                () -> logins.login("0555 12 34 56", "WrongPass-1", "10.9.9.2", Optional.empty()));
         verify(accounts).findByPhone("+213555123456");
         assertThat(encoder.checks).singleElement().satisfies(c -> assertThat(c[1]).isEqualTo(dummyHash));
         assertThat(audit).singleElement().satisfies(e -> {
@@ -104,7 +105,7 @@ class LoginServiceTests {
         Account doctor = account(41L, null, AccountStatus.ACTIVE);
         when(accounts.findByEmailWithoutCase("doctor@test.local")).thenReturn(Optional.of(doctor));
         refusedWith(ErrorCode.INVALID_CREDENTIALS,
-                () -> logins.login("doctor@test.local", "TestPass-2026", "10.9.9.3"));
+                () -> logins.login("doctor@test.local", "TestPass-2026", "10.9.9.3", Optional.empty()));
         assertThat(encoder.checks).singleElement().satisfies(c -> assertThat(c[1]).isEqualTo(dummyHash));
         assertThat(audit).singleElement().satisfies(e -> assertThat(e.actor().accountId()).isEqualTo(41L));
     }
@@ -115,7 +116,8 @@ class LoginServiceTests {
         encoder.checks.clear();
         Account patient = account(42L, hash, AccountStatus.ACTIVE);
         when(accounts.findByEmailWithoutCase("p@test.local")).thenReturn(Optional.of(patient));
-        refusedWith(ErrorCode.INVALID_CREDENTIALS, () -> logins.login("p@test.local", "WrongPass-1", "10.9.9.4"));
+        refusedWith(ErrorCode.INVALID_CREDENTIALS,
+                () -> logins.login("p@test.local", "WrongPass-1", "10.9.9.4", Optional.empty()));
         assertThat(encoder.checks).singleElement().satisfies(c -> assertThat(c).containsExactly("WrongPass-1", hash));
         assertThat(audit).singleElement().satisfies(e -> {
             assertThat(e.actor()).isEqualTo(new Actor(42L, "p@test.local", "PATIENT"));
@@ -131,7 +133,8 @@ class LoginServiceTests {
         when(accounts.findByEmailWithoutCase("p@test.local"))
                 .thenReturn(Optional.of(account(43L, hash, AccountStatus.ACTIVE)));
         String tooLong = "TestPass-2026" + "\u00e9".repeat(30);   // 13 + 60 bytes
-        refusedWith(ErrorCode.INVALID_CREDENTIALS, () -> logins.login("p@test.local", tooLong, "10.9.9.5"));
+        refusedWith(ErrorCode.INVALID_CREDENTIALS,
+                () -> logins.login("p@test.local", tooLong, "10.9.9.5", Optional.empty()));
         assertThat(encoder.checks).singleElement().satisfies(c -> assertThat(c).containsExactly("x", dummyHash));
     }
 
@@ -140,8 +143,10 @@ class LoginServiceTests {
         String hash = encoder.encode("TestPass-2026");
         when(accounts.findByEmailWithoutCase("s@test.local"))
                 .thenReturn(Optional.of(account(44L, hash, AccountStatus.SUSPENDED)));
-        refusedWith(ErrorCode.INVALID_CREDENTIALS, () -> logins.login("s@test.local", "WrongPass-1", "10.9.9.6"));
-        refusedWith(ErrorCode.ACCOUNT_SUSPENDED, () -> logins.login("s@test.local", "TestPass-2026", "10.9.9.6"));
+        refusedWith(ErrorCode.INVALID_CREDENTIALS,
+                () -> logins.login("s@test.local", "WrongPass-1", "10.9.9.6", Optional.empty()));
+        refusedWith(ErrorCode.ACCOUNT_SUSPENDED,
+                () -> logins.login("s@test.local", "TestPass-2026", "10.9.9.6", Optional.empty()));
         assertThat(audit).extracting(Entry::summary).containsExactly("Login by email failed: wrong password",
                 "Login by email failed: account suspended");
         verify(sessions, never()).start(org.mockito.ArgumentMatchers.anyLong());
@@ -149,7 +154,8 @@ class LoginServiceTests {
 
     @Test
     void theFieldsComeBeforeAnyLookupOrCheck() {
-        assertThatThrownBy(() -> logins.login("  ", "", "10.9.9.7")).isInstanceOf(InvalidFieldsException.class);
+        assertThatThrownBy(() -> logins.login("  ", "", "10.9.9.7", Optional.empty()))
+                .isInstanceOf(InvalidFieldsException.class);
         verify(accounts, never()).findByEmailWithoutCase(anyString());
         verify(accounts, never()).findByPhone(any());
         assertThat(encoder.checks).isEmpty();

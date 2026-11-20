@@ -36,7 +36,7 @@ public class ProblemWriter {
         HttpStatus httpStatus = HttpStatus.resolve(status);
         String title = httpStatus == null ? "Error" : httpStatus.getReasonPhrase();
         return new Problem("about:blank", title, status, detail, request.getRequestURI(), code.name(),
-                RequestId.of(request), List.copyOf(fieldErrors), Map.copyOf(params));
+                RequestId.of(request), List.copyOf(fieldErrors), Problem.copyOfParams(params));
     }
 
     /** As a response entity, for controllers and the global handler. */

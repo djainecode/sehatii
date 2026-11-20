@@ -2,6 +2,7 @@ package com.sehatii.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -24,6 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,7 +48,7 @@ import org.springframework.test.web.servlet.MvcResult;
  * duplicate email refused by the database (whose PostgreSQL message would quote the email, if the driver's detail
  * weren't off), and an unexpected 500 with its stack trace. Then it searches everything printed for each secret.
  * Slice 1 adds its OTP (D1: a registration over HTTP, start and verify) and its login (D2: by email and by phone, a
- * wrong password, an unknown email and an unknown phone) to this test (S7-27 A).
+ * wrong password, an unknown email and an unknown phone) to this test (S7-27 A), and NT-14's link token (D3).
  */
 @ExtendWith(OutputCaptureExtension.class)
 class LogMaskingTests extends WebTestBase {
@@ -157,6 +160,11 @@ class LogMaskingTests extends WebTestBase {
         } finally {
             ((SimulatedSmsGateway) sms).clear();
         }
+        // slice 1: the registration's NT-14 email went out (its first attempt logs a line); its token never reaches it
+        await().atMost(Duration.ofSeconds(15)).until(() -> mail.to(regEmail).size() == 1);
+        Matcher link = Pattern.compile("#t=([A-Za-z0-9_-]{43})").matcher(mail.to(regEmail).get(0).text());
+        assertThat(link.find()).as("NT-14's link").isTrue();
+        secrets.add(link.group(1));
 
         // slice 1, D2 (S7-27 A): a login by email, one by phone, a wrong password, an unknown email and an unknown
         // phone, over HTTP from one test address. The typed logins, the passwords and the session's cookies never

@@ -1,5 +1,7 @@
 package com.sehatii.shared;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -14,5 +16,13 @@ public record Problem(String type, String title, int status, String detail, Stri
 
     /** One field at fault: a dotted path with array indexes ({@code patient.phone}, {@code days[2]}), a field code. */
     public record FieldProblem(String field, String code, Map<String, Object> params) {
+    }
+
+    /**
+     * An unmodifiable copy of a problem's params that keeps a null value: error codes 1.7 gives LINK_INVALID
+     * {@code kind: null} for a token that matches nothing, which {@code Map.copyOf} would refuse. Order is kept.
+     */
+    public static Map<String, Object> copyOfParams(Map<String, Object> params) {
+        return Collections.unmodifiableMap(new LinkedHashMap<>(params));
     }
 }

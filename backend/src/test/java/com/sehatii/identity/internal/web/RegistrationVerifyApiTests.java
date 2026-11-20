@@ -108,10 +108,11 @@ class RegistrationVerifyApiTests extends WebTestBase {
         assertThat(profile.get("email")).isNull();
         assertThat(jdbc.queryForMap("select email_enabled, sms_enabled from identity.channel_preference"
                 + " where account_id = ?", id)).containsEntry("email_enabled", true).containsEntry("sms_enabled", true);
-        Map<String, Object> link = jdbc.queryForMap("select kind, token_hash, issued_at, expires_at, used_at,"
-                + " invalidated_at from identity.account_link where account_id = ?", id);
+        // the token's hash isn't checked here: NT-14's first attempt mints it right after the commit, on another
+        // thread (S5-02 B; T-2119 shows the mint at send time)
+        Map<String, Object> link = jdbc.queryForMap("select kind, issued_at, expires_at, used_at, invalidated_at"
+                + " from identity.account_link where account_id = ?", id);
         assertThat(link.get("kind")).isEqualTo("EMAIL_VERIFICATION");
-        assertThat(link.get("token_hash")).as("minted only when NT-14 is rendered (S5-02 B)").isNull();
         assertThat(link.get("used_at")).isNull();
         assertThat(link.get("invalidated_at")).isNull();
         Instant issued = instant(link.get("issued_at"));

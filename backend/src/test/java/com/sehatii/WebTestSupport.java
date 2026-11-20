@@ -13,6 +13,12 @@ import com.sehatii.shared.FlakyListener;
 import com.sehatii.shared.NotFoundException;
 import com.sehatii.shared.RateLimit;
 import com.sehatii.shared.RateLimiter;
+import jakarta.mail.Message;
+import jakarta.mail.MessagingException;
+import jakarta.mail.Multipart;
+import jakarta.mail.Part;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
 import jakarta.servlet.http.Cookie;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -28,6 +34,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -36,6 +45,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailException;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -89,6 +101,123 @@ public class WebTestSupport {
     @Bean
     FlakyListener flakyListener() {
         return new FlakyListener();
+    }
+
+    /**
+     * The mail sender of the web tests: {@link RecordingMailSender} in place of SMTP (Spring Boot's own sender is
+     * created only when no {@code JavaMailSender} bean exists), so a test reads what NT-14 sent without a mail server.
+     */
+    @Bean
+    @Primary
+    RecordingMailSender recordingMailSender() {
+        return new RecordingMailSender();
+    }
+
+    /**
+     * A {@code JavaMailSender} that keeps what it's asked to send instead of sending it: the recipient, the subject
+     * and the decoded plain-text and HTML parts. A test can make the next sends fail ({@link #failNext}), or hold
+     * every send until it releases them ({@link #hold}, at most 15 seconds), to look at the database while a delivery
+     * is in flight. {@link WebTestBase} calls {@link #reset} after each test.
+     */
+    public static class RecordingMailSender extends JavaMailSenderImpl {
+
+        /** One email as sent. */
+        public record Mail(String to, String subject, String text, String html) {
+        }
+
+        private final List<Mail> sent = new CopyOnWriteArrayList<>();
+        private final AtomicInteger failures = new AtomicInteger();
+        private final AtomicInteger waiting = new AtomicInteger();
+        private volatile CountDownLatch gate;
+
+        @Override
+        public void send(MimeMessage mimeMessage) throws MailException {
+            send(new MimeMessage[] { mimeMessage });
+        }
+
+        @Override
+        public void send(MimeMessage... mimeMessages) throws MailException {
+            CountDownLatch held = gate;
+            if (held != null) {
+                waiting.incrementAndGet();
+                try {
+                    held.await(15, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    waiting.decrementAndGet();
+                }
+            }
+            if (failures.getAndUpdate(n -> n > 0 ? n - 1 : 0) > 0) {
+                throw new MailSendException("a send failure a test asked for");
+            }
+            for (MimeMessage message : mimeMessages) {
+                sent.add(read(message));
+            }
+        }
+
+        /** What was sent to this address, oldest first. */
+        public List<Mail> to(String address) {
+            return sent.stream().filter(m -> m.to().equalsIgnoreCase(address)).toList();
+        }
+
+        /** The next {@code n} sends throw MailSendException, as an unreachable mail server would. */
+        public void failNext(int n) {
+            failures.set(n);
+        }
+
+        /** Every send waits until {@link #release} (or 15 seconds). */
+        public void hold() {
+            gate = new CountDownLatch(1);
+        }
+
+        public void release() {
+            CountDownLatch held = gate;
+            gate = null;
+            if (held != null) {
+                held.countDown();
+            }
+        }
+
+        /** How many sends are waiting at the gate right now. */
+        public int waiting() {
+            return waiting.get();
+        }
+
+        public void reset() {
+            release();
+            failures.set(0);
+            sent.clear();
+        }
+
+        private static Mail read(MimeMessage message) {
+            try {
+                String to = ((InternetAddress) message.getRecipients(Message.RecipientType.TO)[0]).getAddress();
+                String[] parts = new String[2];
+                collect(message, parts);
+                return new Mail(to, message.getSubject(), parts[0], parts[1]);
+            } catch (MessagingException | java.io.IOException e) {
+                throw new IllegalStateException("the test couldn't read the message", e);
+            }
+        }
+
+        private static void collect(Part part, String[] parts) throws MessagingException, java.io.IOException {
+            // The message isn't saved yet (JavaMailSenderImpl saves it in doSend, which this class skips), so no part
+            // has its Content-Type header: read the type from each part's content instead.
+            Object content = part.getContent();
+            if (content instanceof Multipart multipart) {
+                for (int i = 0; i < multipart.getCount(); i++) {
+                    collect(multipart.getBodyPart(i), parts);
+                }
+                return;
+            }
+            String type = part.getDataHandler().getContentType().toLowerCase(Locale.ROOT);
+            if (type.startsWith("text/plain") && parts[0] == null) {
+                parts[0] = (String) content;
+            } else if (type.startsWith("text/html") && parts[1] == null) {
+                parts[1] = (String) content;
+            }
+        }
     }
 
     /** {@link DevTools} that a test sets; tests that change it call {@link #reset()} afterwards. */
