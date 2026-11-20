@@ -1,6 +1,8 @@
 package com.sehatii.identity.internal.application;
 
+import com.sehatii.identity.internal.domain.Role;
 import com.sehatii.identity.internal.persistence.AccountRepository;
+import java.time.LocalDate;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +20,11 @@ public class MeService {
             boolean emailVerified, String language) {
     }
 
+    /** EP-013's view (contract 1.1 {@code MyProfile}). */
+    public record ProfileView(long accountId, String role, String email, boolean emailVerified, String phone,
+            String language, String firstName, String familyName, LocalDate birthDate, boolean namesEditable) {
+    }
+
     private final AccountRepository accounts;
 
     MeService(AccountRepository accounts) {
@@ -29,5 +36,17 @@ public class MeService {
     public Optional<AccountView> summary(long accountId) {
         return accounts.findById(accountId).map(a -> new AccountView(a.getId(), a.getRole().name(), a.getFirstName(),
                 a.getFamilyName(), a.getEmail(), a.getEmailVerifiedAt() != null, a.getLanguage()));
+    }
+
+    /**
+     * EP-013 (FR-ACC-11, FR-ACC-14): the caller's own profile. The names come from the account, which identity owns
+     * for every role (S5-05); only a patient may change them (EP-014) and only a patient has a birth date. Empty when
+     * the account is gone.
+     */
+    @Transactional(readOnly = true)
+    public Optional<ProfileView> profile(long accountId) {
+        return accounts.findById(accountId).map(a -> new ProfileView(a.getId(), a.getRole().name(), a.getEmail(),
+                a.getEmailVerifiedAt() != null, a.getPhone(), a.getLanguage(), a.getFirstName(), a.getFamilyName(),
+                a.getRole() == Role.PATIENT ? a.getBirthDate() : null, a.getRole() == Role.PATIENT));
     }
 }

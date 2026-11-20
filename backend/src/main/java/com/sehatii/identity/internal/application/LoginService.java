@@ -38,7 +38,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>The right password on a suspended account: 403 ACCOUNT_SUSPENDED. Only now does the caller learn the status
  *       (A-2, OWN-09).</li>
  *   <li>Otherwise a session starts: a new refresh-token family and an access token (SessionService), and
- *       LOGIN_SUCCEEDED, in one transaction.</li>
+ *       LOGIN_SUCCEEDED, in one transaction. In the same transaction the refresh token the request carried, if any,
+ *       is revoked as at logout (S9-11 B): the new cookies replace the old ones, so that token would otherwise stay
+ *       live, unreachable, until it expired. A refused login revokes nothing.</li>
  * </ol>
  * Every refusal of check 7 writes LOGIN_FAILED through IF-16 first, in a transaction of its own because there's no
  * action to commit with. The actor is the matched account's id, email and role; with no account, the typed email
@@ -85,8 +87,11 @@ public class LoginService {
         this.dummyHash = passwords.encode(Base64.getUrlEncoder().withoutPadding().encodeToString(random));
     }
 
-    /** Checks 6 and 7 for EP-003; the session of a successful login. {@code ip} is the caller's address. */
-    public LoggedIn login(String typedLogin, String password, String ip) {
+    /**
+     * Checks 6 and 7 for EP-003; the session of a successful login. {@code ip} is the caller's address,
+     * {@code presentedRefreshToken} the refresh cookie the request carried.
+     */
+    public LoggedIn login(String typedLogin, String password, String ip, Optional<String> presentedRefreshToken) {
         checkFields(typedLogin, password);
         TypedLogin login = TypedLogin.of(typedLogin);
         String by = login.kind() == TypedLogin.Kind.EMAIL ? "email" : "phone";
@@ -113,6 +118,7 @@ public class LoginService {
             throw CodedException.of(ErrorCode.ACCOUNT_SUSPENDED, "Account " + account.getId() + " is suspended");
         }
         LoggedIn in = transaction.execute(status -> {
+            sessions.logout(presentedRefreshToken);
             SessionService.Tokens tokens = sessions.start(account.getId());
             audit.record(actorOf(account), AuditCodes.LOGIN_SUCCEEDED, AuditCodes.ACCOUNT,
                     account.getId().toString(), "Logged in by " + by, ip);

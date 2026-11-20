@@ -9,7 +9,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * EP-002 {@code getMe} (contract 1.1; CV-10.3; FR-ACC-06, FR-ACC-08; screens CMP-01, SHR-05). The app calls it at
+ * EP-002 {@code getMe} (contract 1.1; CV-10.3; FR-ACC-06, FR-ACC-08; screens CMP-01, SHR-05), and EP-013's own profile
+ * (below). The app calls EP-002 at
  * start, after {@code GET /auth/csrf}. Three answers:
  * <ul>
  *   <li>no access cookie: 200 {@code {authenticated: false, account: null}};</li>
@@ -27,6 +28,18 @@ class MeController {
 
     MeController(MeService me) {
         this.me = me;
+    }
+
+    /**
+     * EP-013 {@code getMyProfile} (FR-ACC-11, FR-ACC-14; SHR-11, PAT-01): the caller's own profile. Any account; the
+     * filter chain answers 401 without an account session ({@code /api/v1/me/**}). Own by construction: no id in the
+     * path.
+     */
+    @GetMapping("/api/v1/me/profile")
+    MyProfile getMyProfile() {
+        Caller caller = Caller.require();
+        return me.profile(caller.accountId()).map(MyProfile::of)
+                .orElseThrow(() -> CodedException.of(ErrorCode.NOT_AUTHENTICATED, "the session's account is gone"));
     }
 
     @GetMapping("/api/v1/me")

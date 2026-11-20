@@ -35,6 +35,11 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Query("update RefreshToken t set t.revokedAt = :now where t.tokenHash = :hash and t.revokedAt is null")
     int revokeByHash(@Param("hash") byte[] hash, @Param("now") Instant now);
 
+    /** Revokes every live token of an account: a password set from a reset or setup link (EP-010, FR-ACC-07). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update RefreshToken t set t.revokedAt = :now where t.accountId = :account and t.revokedAt is null")
+    int revokeAllOfAccount(@Param("account") long accountId, @Param("now") Instant now);
+
     long countByFamilyId(UUID familyId);
 
     long countByFamilyIdAndRevokedAtIsNull(UUID familyId);

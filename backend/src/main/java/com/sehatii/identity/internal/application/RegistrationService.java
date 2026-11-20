@@ -3,6 +3,7 @@ package com.sehatii.identity.internal.application;
 import com.sehatii.identity.AccountRegistered;
 import com.sehatii.identity.EmailVerificationRequested;
 import com.sehatii.identity.internal.domain.Account;
+import com.sehatii.identity.internal.domain.LinkKind;
 import com.sehatii.identity.internal.domain.OtpPurpose;
 import com.sehatii.identity.internal.domain.PasswordRules;
 import com.sehatii.identity.internal.domain.PatientRegistration;
@@ -46,8 +47,9 @@ import tools.jackson.databind.json.JsonMapper;
  * EMAIL_TAKEN or PHONE_TAKEN, including a race lost to {@code account_email_uq} or {@code account_phone_uq}
  * (ConstraintCodes maps both). Then AC-01: the account, its OWN profile, its channel choices (S5-28 A), its
  * EMAIL_VERIFICATION link (24 hours, no token until notification mints it, S5-02 B), and the events EV-01
- * AccountRegistered and EV-04 EmailVerificationRequested. In D1 neither event has a listener (EV-01's only consumer
- * is ST6, NT-14's is D3's), so Spring Modulith stores no publication for them and nothing is sent yet.
+ * AccountRegistered and EV-04 EmailVerificationRequested with the link's id (S9-12). EV-01 has no listener in v1 (its
+ * only consumer is ST6), so nothing is stored for it; EV-04's publication is stored with the commit and notification's
+ * NT-14 listener sends the email after it.
  */
 @Service
 public class RegistrationService {
@@ -175,9 +177,10 @@ public class RegistrationService {
         long accountId = accounts.saveAndFlush(Account.patient(registration)).getId();
         rows.insertOwnProfile(accountId, registration.firstName(), registration.familyName());
         rows.insertChannelDefaults(accountId);
-        rows.issueLink(accountId, "EMAIL_VERIFICATION", now, PatientRegistration.verificationLinkExpiry(now));
+        long linkId = rows.issueLink(accountId, LinkKind.EMAIL_VERIFICATION.name(), now,
+                LinkKind.EMAIL_VERIFICATION.expiryFrom(now));
         events.publishEvent(new AccountRegistered(accountId, "PATIENT"));
-        events.publishEvent(new EmailVerificationRequested(accountId));
+        events.publishEvent(new EmailVerificationRequested(accountId, linkId));
         log.info("Registration (AC-01): patient account {} created", accountId);
         return accountId;
     }

@@ -22,8 +22,9 @@ import org.springframework.test.web.servlet.MvcResult;
  * (one answer for a wrong password, an unknown account and an account with no password yet), ACCOUNT_SUSPENDED only
  * after the right password, RATE_LIMITED on every attempt per IP and per typed login before anything else is read,
  * VALIDATION_FAILED after the limit, the audit entries of each outcome through IF-16, and the permission per role
- * (anyone: a visitor and each account role may log in). The guest-session column comes with D4, which issues the
- * first guest session. The dummy bcrypt check is shown by LoginServiceTests; the lifetimes of the session are T-6016's.
+ * (anyone: a visitor and each account role may log in), and S9-11 B: a login with a session open revokes the refresh
+ * token it carried. The guest-session column comes with D4, which issues the first guest session. The dummy bcrypt
+ * check is shown by LoginServiceTests; the lifetimes of the session are T-6016's.
  */
 class LoginApiTests extends WebTestBase {
 
@@ -318,6 +319,31 @@ class LoginApiTests extends WebTestBase {
                 .andReturn();
         mvc.perform(RegistrationFlow.me(LoginFlow.sessionOf(replaced)[0]))
                 .andExpect(jsonPath("$.account.accountId").value(second));
+    }
+
+    @Test
+    void t4003_aLoginWithASessionOpen_revokesTheRefreshTokenItCarried_butARefusedOneRevokesNothing() throws Exception {
+        long first = accounts.createWithPassword("PATIENT");
+        Cookie[] open = accounts.session(first);
+        long second = accounts.createWithPassword("PATIENT");
+
+        // a refused login (wrong password) leaves the open session alone
+        mvc.perform(LoginFlow.login(accounts.emailOf(second), "WrongPass-1", accounts.newRemoteAddress(), open))
+                .andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("select count(*) from identity.refresh_token where account_id = ?"
+                + " and revoked_at is null", Integer.class, first)).isEqualTo(1);
+
+        // S9-11 B: a successful one revokes the refresh token the request carried, as EP-005 does
+        MvcResult replaced = mvc.perform(LoginFlow.login(accounts.emailOf(second), WebTestSupport.PASSWORD,
+                        accounts.newRemoteAddress(), open))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(jdbc.queryForObject("select count(*) from identity.refresh_token where account_id = ?"
+                + " and revoked_at is null", Integer.class, first)).as("the replaced session's token").isZero();
+        mvc.perform(LoginFlow.refresh(open[1]))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("NOT_AUTHENTICATED"));
+        mvc.perform(LoginFlow.refresh(LoginFlow.sessionOf(replaced)[1])).andExpect(status().isNoContent());
     }
 
     @Test

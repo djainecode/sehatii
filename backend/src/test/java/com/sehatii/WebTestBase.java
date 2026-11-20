@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * <p>Every class extending it shares one Spring context. After each test this class puts the shared state back
  * (test plan 1.1, section 5; S7-24 A):
  * <ul>
+ *   <li>the recording mail sender releases any held send and forgets what it recorded;</li>
  *   <li>the clock goes back to the real time and the developer-tools mode back to OFF, so a test that moved them
  *       can't change the next test's result;</li>
  *   <li>the accounts the test made through {@link WebTestSupport.Accounts} are deleted, with their rows in
@@ -46,9 +47,13 @@ public abstract class WebTestBase {
     @Autowired
     protected WebTestSupport.MutableDevTools devTools;
 
+    @Autowired
+    protected WebTestSupport.RecordingMailSender mail;
+
     /** JUnit runs a subclass's own {@code @AfterEach} methods before this one. */
     @AfterEach
     protected void putTheSharedStateBack() {
+        mail.reset();
         clock.reset();
         devTools.reset();
         accounts.deleteCreated();
