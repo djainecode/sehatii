@@ -63,8 +63,6 @@ public class RegistrationService {
     static final LocalDate OLDEST_BIRTH_DATE = LocalDate.of(1900, 1, 1);
     /** A practical email shape: something, one '@', something with a dot, no spaces. */
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
-    private static final Pattern HANDLE = Pattern.compile("^[A-Za-z0-9_-]{20,200}$");
-    private static final Pattern CODE = Pattern.compile("^[0-9]{6}$");
 
     /** EP-006's body after reading (contract 1.1, {@code RegistrationStartRequest}), untrimmed. */
     public record Form(String firstName, String familyName, String phone, String email, String password,
@@ -149,20 +147,7 @@ public class RegistrationService {
     /** EP-007: OT-02 to OT-04, then AC-01 on OT-02; the new account's id. */
     @Transactional(noRollbackFor = OtpRefusedException.class)
     public long verify(String challengeId, String code) {
-        List<Problem.FieldProblem> problems = new ArrayList<>();
-        if (blank(challengeId)) {
-            problems.add(InvalidFieldsException.field("challengeId", ErrorCode.REQUIRED));
-        } else if (!HANDLE.matcher(challengeId).matches()) {
-            problems.add(InvalidFieldsException.field("challengeId", ErrorCode.INVALID_FORMAT));
-        }
-        if (blank(code)) {
-            problems.add(InvalidFieldsException.field("code", ErrorCode.REQUIRED));
-        } else if (!CODE.matcher(code).matches()) {
-            problems.add(InvalidFieldsException.field("code", ErrorCode.INVALID_FORMAT));
-        }
-        if (!problems.isEmpty()) {
-            throw new InvalidFieldsException(problems);
-        }
+        OtpFields.check(challengeId, code);
         Instant now = clock.now().truncatedTo(ChronoUnit.SECONDS);
         OtpChallengeStore.Row verified = otp.verify(OtpPurpose.REGISTRATION, challengeId, code, now);
         PatientRegistration registration = json.readValue(verified.registrationPayload(), PatientRegistration.class);

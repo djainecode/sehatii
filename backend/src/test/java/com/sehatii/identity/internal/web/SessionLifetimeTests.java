@@ -5,11 +5,14 @@ import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.sehatii.GuestFlow;
 import com.sehatii.WebTestBase;
 import com.sehatii.WebTestSupport;
 import com.sehatii.identity.AccountLinks;
+import com.sehatii.identity.GuestSessions;
 import com.sehatii.identity.internal.domain.LinkKind;
 import com.sehatii.identity.internal.persistence.AccountRowsStore;
+import com.sehatii.identity.internal.security.SessionCookies;
 import com.sehatii.notification.internal.sms.SimulatedSmsGateway;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
@@ -31,7 +34,8 @@ import org.springframework.test.web.servlet.MvcResult;
  *
  * <p>The clock is stopped on a whole second, because the access token's {@code exp} is in whole seconds. The
  * access token is accepted up to its expiry second included and refused one second later (the decoder allows no clock
- * skew); a refresh token is refused from its expiry instant on ({@code RefreshToken.isExpiredAt}).
+ * skew); a refresh token is refused from its expiry instant on ({@code RefreshToken.isExpiredAt}). The guest session
+ * is a JWT checked by the same decoder, so it ends like the access token: its expiry second counts, the next doesn't.
  */
 class SessionLifetimeTests extends WebTestBase {
 
@@ -43,6 +47,30 @@ class SessionLifetimeTests extends WebTestBase {
 
     @Autowired
     AccountLinks links;
+
+    @Autowired
+    GuestSessions guestSessions;
+
+    @Test
+    void t6016_theGuestSessionOfTheManageGateLasts30Minutes() throws Exception {
+        Instant t0 = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        clock.fixAt(t0);
+        WebTestSupport.GuestBookings.Booking booking = guests.create();
+        String token;
+        try {
+            String challengeId = GuestFlow.challengeId(mvc.perform(GuestFlow.manageStart(booking.manageToken(), "en"))
+                    .andExpect(status().isCreated()).andReturn());
+            token = mvc.perform(GuestFlow.manageVerify(challengeId, GuestFlow.latestCode(sms, booking.phone())))
+                    .andExpect(status().isOk()).andReturn().getResponse().getCookie(SessionCookies.GUEST).getValue();
+        } finally {
+            sms.clear();
+        }
+        // no refresh: the session ends 30 minutes after the code (S-3), whatever happens meanwhile
+        clock.fixAt(t0.plus(Duration.ofMinutes(30)));
+        assertThat(guestSessions.verify(token)).isPresent();
+        clock.fixAt(t0.plus(Duration.ofMinutes(30)).plusSeconds(1));
+        assertThat(guestSessions.verify(token)).isEmpty();
+    }
 
     @Test
     void t6016_theAccessTokenOfALoginLasts15Minutes() throws Exception {

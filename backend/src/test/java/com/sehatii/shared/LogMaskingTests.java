@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.sehatii.GuestFlow;
 import com.sehatii.WebTestBase;
 import com.sehatii.WebTestSupport;
 import com.sehatii.identity.internal.domain.Account;
@@ -48,7 +49,8 @@ import org.springframework.test.web.servlet.MvcResult;
  * duplicate email refused by the database (whose PostgreSQL message would quote the email, if the driver's detail
  * weren't off), and an unexpected 500 with its stack trace. Then it searches everything printed for each secret.
  * Slice 1 adds its OTP (D1: a registration over HTTP, start and verify) and its login (D2: by email and by phone, a
- * wrong password, an unknown email and an unknown phone) to this test (S7-27 A), and NT-14's link token (D3).
+ * wrong password, an unknown email and an unknown phone) to this test (S7-27 A), NT-14's link token (D3), and the
+ * guest OTP and the manage gate with their proof, manage token and guest session (D4).
  */
 @ExtendWith(OutputCaptureExtension.class)
 class LogMaskingTests extends WebTestBase {
@@ -76,6 +78,7 @@ class LogMaskingTests extends WebTestBase {
         String phone = (String) contact.get("phone");
         List<String> secrets = new ArrayList<>(List.of(email, email.toUpperCase(), phone, phone.substring(4),
                 "test-only-admin-password"));
+        List<String> codes = new ArrayList<>();
 
         // a session, then a refresh over HTTP: the tokens travel only in cookies
         Cookie[] session = accounts.session(patient);
@@ -101,7 +104,7 @@ class LogMaskingTests extends WebTestBase {
         String code = String.format("%06d", ThreadLocalRandom.current().nextInt(1_000_000));
         sms.send(smsPhone, "Sehatii: your code is " + code + ". It expires in 5 minutes.");
         secrets.add(smsPhone);
-        secrets.add(code);
+        codes.add(code);
 
         // a booking through the service, then one that skips the lock and is refused by the constraint (HTTP).
         // Both commit an appointment; this test deletes them (test plan 1.1, section 5; D6).
@@ -153,7 +156,8 @@ class LogMaskingTests extends WebTestBase {
                             .header(WebTestSupport.CSRF_HEADER, WebTestSupport.CSRF_VALUE))
                     .andExpect(status().isCreated()).andReturn();
             secrets.addAll(List.of(regPhone, regNational, regPhone.substring(4), regEmail, regEmail.toUpperCase(),
-                    regPassword, regCode, challengeId));
+                    regPassword, challengeId));
+            codes.add(regCode);
             for (String name : List.of(SessionCookies.ACCESS, SessionCookies.REFRESH)) {
                 secrets.add(verified.getResponse().getCookie(name).getValue());
             }
@@ -207,9 +211,40 @@ class LogMaskingTests extends WebTestBase {
                 loginPhone.substring(4), WebTestSupport.PASSWORD, wrongPassword, unknownEmail, unknownPhone,
                 unknownPhone.replace(" ", "")));
 
+        // slice 1, D4: the guest OTP (EP-017, EP-018) and the manage gate (EP-019, EP-020) over HTTP. The guest's
+        // phones, the codes, the handles, the proof, the manage token and the guest session never reach the log.
+        String guestPhone = guests.newPhone();
+        accounts.track(guestPhone, null);
+        WebTestSupport.GuestBookings.Booking guestBooking = guests.create();
+        try {
+            String bookingChallenge = JsonPath.read(mvc.perform(GuestFlow.otpStart(GuestFlow.national(guestPhone),
+                    "en")).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(),
+                    "$.challengeId");
+            String bookingCode = GuestFlow.latestCode((SimulatedSmsGateway) sms, guestPhone);
+            String proof = JsonPath.read(mvc.perform(GuestFlow.otpVerify(bookingChallenge, bookingCode))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.otpProof");
+            String manageChallenge = JsonPath.read(mvc.perform(GuestFlow.manageStart(guestBooking.manageToken(), "en"))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.challengeId");
+            String manageCode = GuestFlow.latestCode((SimulatedSmsGateway) sms, guestBooking.phone());
+            MvcResult opened = mvc.perform(GuestFlow.manageVerify(manageChallenge, manageCode))
+                    .andExpect(status().isOk()).andReturn();
+            secrets.addAll(List.of(guestPhone, GuestFlow.national(guestPhone), guestPhone.substring(4),
+                    guestBooking.phone(), guestBooking.phone().substring(4), bookingChallenge, proof,
+                    guestBooking.manageToken(), manageChallenge,
+                    opened.getResponse().getCookie(SessionCookies.GUEST).getValue()));
+            codes.addAll(List.of(bookingCode, manageCode));
+        } finally {
+            ((SimulatedSmsGateway) sms).clear();
+        }
+
         String all = output.getAll();
         for (String secret : secrets) {
             assertThat(all).as("a token, code, password or contact value in the log").doesNotContain(secret);
+        }
+        // an OTP is six digits, so it's looked for on its own, not inside a longer number (a timestamp's fraction)
+        for (String otp : codes) {
+            assertThat(Pattern.compile("(?<![0-9])" + otp + "(?![0-9])").matcher(all).find())
+                    .as("an OTP code in the log").isFalse();
         }
         assertThat(all).as("PostgreSQL's DETAIL line quotes row values").doesNotContain("Detail: Key");
 

@@ -32,12 +32,20 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * filter runs after the CSRF filter, so the order of permissions 1.8, section 1 holds: CSRF, then the session.
  *
  * <p>No cookie: the request goes on anonymous. A token that doesn't verify, or has expired: 401 NOT_AUTHENTICATED,
- * on any path except {@code /api/v1/auth/**}, where an expired token must not stop the refresh it calls for. That's
- * CV-10.3's rule for {@code GET /me}, applied everywhere (S7-17).
+ * on any path except two, where the filter doesn't read the cookie at all. That's CV-10.3's rule for {@code GET /me},
+ * applied everywhere (S7-17), with these exceptions:
+ * <ul>
+ *   <li>{@code /api/v1/auth/**}, where an expired token must not stop the refresh it calls for (S7-17);</li>
+ *   <li>{@code /api/v1/guest/**} (S9-13 A), where the client never refreshes (CV-10.2), so a 401 would leave a
+ *       logged-in user whose token expired stuck on the guest pages, above all EP-019 and EP-020, which anyone may
+ *       call. No guest call needs the account session; the visitor-only ones (EP-017, EP-018, then EP-111) read it
+ *       themselves through AccountSessions, where a live token is 403 and an expired one counts as no session.</li>
+ * </ul>
  */
 class AccessCookieFilter extends OncePerRequestFilter {
 
     private static final String AUTH_PREFIX = "/api/v1/auth/";
+    private static final String GUEST_PREFIX = "/api/v1/guest/";
 
     private final JwtDecoder decoder;
     private final PermissionCatalog permissions;
@@ -53,7 +61,8 @@ class AccessCookieFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         Optional<String> token = SessionCookies.read(request, SessionCookies.ACCESS);
-        if (token.isEmpty() || request.getRequestURI().startsWith(AUTH_PREFIX)) {
+        String path = request.getRequestURI();
+        if (token.isEmpty() || path.startsWith(AUTH_PREFIX) || path.startsWith(GUEST_PREFIX)) {
             chain.doFilter(request, response);
             return;
         }

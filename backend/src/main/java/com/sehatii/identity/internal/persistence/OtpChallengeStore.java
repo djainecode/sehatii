@@ -31,12 +31,21 @@ public class OtpChallengeStore {
      */
     public static final int LOCK_CLASS = 2;
 
-    /** A stored challenge with what the application needs beyond the machine: the code's HMAC and the payload. */
-    public record Row(Challenge challenge, byte[] codeHash, byte[] challengeHash, String registrationPayload) {
+    /**
+     * A stored challenge with what the application needs beyond the machine: the code's HMAC, the registration's
+     * payload (REGISTRATION only) and the context appointment (GUEST_MANAGE only; {@code otp_challenge_context_ck}).
+     */
+    public record Row(Challenge challenge, byte[] codeHash, byte[] challengeHash, String registrationPayload,
+            Long contextAppointmentId) {
+
+        /** The same row with the machine's next state. */
+        public Row with(Challenge next) {
+            return new Row(next, codeHash, challengeHash, registrationPayload, contextAppointmentId);
+        }
     }
 
     private static final String COLUMNS = "id, purpose, phone, code_hash, challenge_hash, expires_at,"
-            + " resend_available_at, attempts, state, registration_payload::text as payload";
+            + " resend_available_at, attempts, state, registration_payload::text as payload, context_appointment_id";
 
     private final JdbcTemplate jdbc;
 
@@ -64,8 +73,22 @@ public class OtpChallengeStore {
                 + " order by created_at, id", (rs, n) -> instant(rs, "created_at"), phoneE164, at(since));
     }
 
-    /** OT-05: every OPEN challenge for this phone and purpose becomes SUPERSEDED; the number changed. */
-    public int supersedeOpen(String phoneE164, OtpPurpose purpose, Instant now) {
+    /**
+     * OT-05: every OPEN challenge for this phone and purpose becomes SUPERSEDED, and for GUEST_MANAGE only those of the
+     * same appointment (state diagrams 1.3; S5-31 A), so opening one appointment's gate leaves another's code alive.
+     * The number changed.
+     *
+     * @param contextAppointmentId the appointment for GUEST_MANAGE; null for the other purposes, which have none
+     */
+    public int supersedeOpen(String phoneE164, OtpPurpose purpose, Long contextAppointmentId, Instant now) {
+        if (purpose == OtpPurpose.GUEST_MANAGE) {
+            if (contextAppointmentId == null) {
+                throw new IllegalArgumentException("a manage challenge needs its appointment");
+            }
+            return jdbc.update("update identity.otp_challenge set state = 'SUPERSEDED', updated_at = ?"
+                    + " where phone = ? and purpose = ? and context_appointment_id = ? and state = 'OPEN'", at(now),
+                    phoneE164, purpose.name(), contextAppointmentId);
+        }
         return jdbc.update("update identity.otp_challenge set state = 'SUPERSEDED', updated_at = ?"
                 + " where phone = ? and purpose = ? and state = 'OPEN'", at(now), phoneE164, purpose.name());
     }
@@ -98,7 +121,10 @@ public class OtpChallengeStore {
         Challenge challenge = new Challenge(rs.getLong("id"), OtpPurpose.valueOf(rs.getString("purpose")),
                 rs.getString("phone"), instant(rs, "expires_at"), instant(rs, "resend_available_at"),
                 rs.getInt("attempts"), Challenge.State.valueOf(rs.getString("state")));
-        return new Row(challenge, rs.getBytes("code_hash"), rs.getBytes("challenge_hash"), rs.getString("payload"));
+        long context = rs.getLong("context_appointment_id");
+        Long contextAppointmentId = rs.wasNull() ? null : context;
+        return new Row(challenge, rs.getBytes("code_hash"), rs.getBytes("challenge_hash"), rs.getString("payload"),
+                contextAppointmentId);
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {
