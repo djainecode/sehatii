@@ -30,6 +30,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -138,6 +139,18 @@ class ApiExceptionHandler {
         }
         String java = parameter.getParameterName();
         return java == null ? "?" : java;
+    }
+
+    /**
+     * A required query parameter that isn't there (slice 2: EP-034's {@code q}): 400 VALIDATION_FAILED with that
+     * parameter as the field and REQUIRED, as a body's missing field is (error codes 1.7, section 3).
+     */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    ResponseEntity<Problem> missingParameter(MissingServletRequestParameterException e, HttpServletRequest request) {
+        return problems.entity(problems.problem(request, ErrorCode.VALIDATION_FAILED, 400,
+                "parameter " + e.getParameterName() + " is missing",
+                List.of(new Problem.FieldProblem(e.getParameterName(), ErrorCode.REQUIRED.name(), Map.of())),
+                Map.of()));
     }
 
     /** A body that can't be read (bad JSON, a wrong type, an unknown enum value): 400 VALIDATION_FAILED. */
