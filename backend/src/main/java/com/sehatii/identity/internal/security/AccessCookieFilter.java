@@ -32,7 +32,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * filter runs after the CSRF filter, so the order of permissions 1.8, section 1 holds: CSRF, then the session.
  *
  * <p>No cookie: the request goes on anonymous. A token that doesn't verify, or has expired: 401 NOT_AUTHENTICATED,
- * on any path except two, where the filter doesn't read the cookie at all. That's CV-10.3's rule for {@code GET /me},
+ * on any path except three, where the filter doesn't read the cookie at all. That's CV-10.3's rule for {@code GET /me},
  * applied everywhere (S7-17), with these exceptions:
  * <ul>
  *   <li>{@code /api/v1/auth/**}, where an expired token must not stop the refresh it calls for (S7-17);</li>
@@ -40,12 +40,16 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *       logged-in user whose token expired stuck on the guest pages, above all EP-019 and EP-020, which anyone may
  *       call. No guest call needs the account session; the visitor-only ones (EP-017, EP-018, then EP-111) read it
  *       themselves through AccountSessions, where a live token is 403 and an expired one counts as no session.</li>
+ *   <li>{@code /api/v1/reference/**} (S9-18), the public reference data of slice 2: no call there uses the account
+ *       session, and contract 1.1 gives them no 401, so a token that expired while the page was open never stops a
+ *       wilaya list or a suggestion.</li>
  * </ul>
  */
 class AccessCookieFilter extends OncePerRequestFilter {
 
     private static final String AUTH_PREFIX = "/api/v1/auth/";
     private static final String GUEST_PREFIX = "/api/v1/guest/";
+    private static final String REFERENCE_PREFIX = "/api/v1/reference/";
 
     private final JwtDecoder decoder;
     private final PermissionCatalog permissions;
@@ -62,7 +66,8 @@ class AccessCookieFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         Optional<String> token = SessionCookies.read(request, SessionCookies.ACCESS);
         String path = request.getRequestURI();
-        if (token.isEmpty() || path.startsWith(AUTH_PREFIX) || path.startsWith(GUEST_PREFIX)) {
+        if (token.isEmpty() || path.startsWith(AUTH_PREFIX) || path.startsWith(GUEST_PREFIX)
+                || path.startsWith(REFERENCE_PREFIX)) {
             chain.doFilter(request, response);
             return;
         }
