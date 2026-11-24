@@ -65,6 +65,7 @@ class SecurityConfiguration {
      */
     static final String[] PUBLIC_PATHS = {
             "/api/v1/auth/**", "/api/v1/me", "/api/v1/guest/**", "/api/v1/links/**", "/api/v1/reference/**",
+            "/api/v1/doctors/*/slots", "/api/v1/doctors/*/availability",
             "/actuator/health", "/actuator/health/**", "/v3/api-docs", "/v3/api-docs/**",
             "/swagger-ui.html", "/swagger-ui/**", "/error"
     };
