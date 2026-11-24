@@ -248,6 +248,89 @@ class PracticeQueryService implements PracticeQuery {
         return cards;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<PracticeFacts> practiceFacts(Collection<Long> doctorIds, LocalDate from, LocalDate to) {
+        LinkedHashSet<Long> ids = new LinkedHashSet<>(doctorIds);
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Long[] idArray = ids.toArray(Long[]::new);
+        Map<Long, ModeRow> profiles = new LinkedHashMap<>();
+        jdbc.query("select id, booking_mode, horizon_weeks from practitioner.doctor_profile where id = any(?)"
+                + " order by id", bigints(idArray, 1), (RowCallbackHandler) rs ->
+                profiles.put(rs.getLong(1), new ModeRow(rs.getString(2), rs.getInt(3))));
+        if (profiles.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, TypeFacts> shortest = new HashMap<>();
+        jdbc.query("select distinct on (doctor_id) doctor_id, id, name, duration_minutes, price, description"
+                + " from practitioner.consultation_type where doctor_id = any(?) and active"
+                + " order by doctor_id, duration_minutes, name, id", bigints(idArray, 1), (RowCallbackHandler) rs ->
+                shortest.put(rs.getLong(1), new TypeFacts(rs.getLong(2), rs.getString(3), rs.getInt(4),
+                        integer(rs, 5), rs.getString(6))));
+        Map<Long, List<OfferingRow>> offerings = new HashMap<>();
+        jdbc.query("select o.id, o.doctor_id, o.type, coalesce(o.slot_length_override, d.default_slot_length_minutes)"
+                + " from practitioner.offering o join practitioner.doctor_profile d on d.id = o.doctor_id"
+                + " where o.doctor_id = any(?) and o.active order by o.doctor_id, " + TYPE_ORDER + ", o.id",
+                bigints(idArray, 1), (RowCallbackHandler) rs -> offerings.computeIfAbsent(rs.getLong(2),
+                        k -> new ArrayList<>()).add(new OfferingRow(rs.getLong(1), rs.getString(3), rs.getInt(4))));
+        Map<Long, List<WindowRow>> windows = new HashMap<>();
+        jdbc.query("select w.doctor_id, w.id, w.offering_id, w.day_of_week, w.start_time, w.end_time"
+                + " from practitioner.availability_window w join practitioner.offering o on o.id = w.offering_id"
+                + " where w.doctor_id = any(?) and w.active and o.active order by w.doctor_id, w.start_time, w.id",
+                bigints(idArray, 1), (RowCallbackHandler) rs -> windows.computeIfAbsent(rs.getLong(1),
+                        k -> new ArrayList<>()).add(new WindowRow(rs.getLong(2), rs.getLong(3), rs.getInt(4),
+                                rs.getObject(5, LocalTime.class), rs.getObject(6, LocalTime.class))));
+        Map<Long, List<LocalDate[]>> daysOff = new HashMap<>();
+        jdbc.query("select doctor_id, from_date, to_date from practitioner.day_off where doctor_id = any(?)"
+                + " and to_date >= ? and from_date <= ?", (PreparedStatement ps) -> {
+                    ps.setArray(1, ps.getConnection().createArrayOf("bigint", idArray));
+                    ps.setObject(2, from);
+                    ps.setObject(3, to);
+                }, (RowCallbackHandler) rs -> daysOff.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>())
+                        .add(new LocalDate[] { rs.getObject(2, LocalDate.class), rs.getObject(3, LocalDate.class) }));
+
+        List<PracticeFacts> facts = new ArrayList<>();
+        for (Map.Entry<Long, ModeRow> p : profiles.entrySet()) {
+            long doctorId = p.getKey();
+            List<WindowFacts> placed = place(windows.getOrDefault(doctorId, List.of()),
+                    daysOff.getOrDefault(doctorId, List.of()), from, to);
+            List<OfferingWindows> list = new ArrayList<>();
+            for (OfferingRow o : offerings.getOrDefault(doctorId, List.of())) {
+                list.add(new OfferingWindows(o.id(), o.type(), o.slotLength(),
+                        placed.stream().filter(w -> w.offeringId() == o.id()).toList()));
+            }
+            facts.add(new PracticeFacts(doctorId, p.getValue().bookingMode(), p.getValue().horizonWeeks(),
+                    shortest.get(doctorId), List.copyOf(list)));
+        }
+        return facts;
+    }
+
+    private record ModeRow(String bookingMode, int horizonWeeks) {
+    }
+
+    private record OfferingRow(long id, String type, int slotLength) {
+    }
+
+    /** Windows placed on the dates of from..to (ISO day of week), days off removed; by date, then start. */
+    private static List<WindowFacts> place(List<WindowRow> rows, List<LocalDate[]> daysOff, LocalDate from,
+            LocalDate to) {
+        List<WindowFacts> placed = new ArrayList<>();
+        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+            if (isOff(date, daysOff)) {
+                continue;
+            }
+            int day = date.getDayOfWeek().getValue();
+            for (WindowRow w : rows) {
+                if (w.dayOfWeek() == day) {
+                    placed.add(new WindowFacts(w.id(), w.offeringId(), date, w.start(), w.end()));
+                }
+            }
+        }
+        return placed;
+    }
+
     private record ProfileRow(long id, long accountId, String slug, String specialtyCode, Integer photoVersion,
             boolean verified, boolean coverageAgreement, String bookingMode, String publicPhone,
             String profileExposure, String priceVisibility, boolean active) {

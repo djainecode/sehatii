@@ -2,7 +2,9 @@ package com.sehatii.search.internal.web;
 
 import com.sehatii.directory.ReferenceData;
 import com.sehatii.directory.ReferenceKind;
+import com.sehatii.scheduling.NextAvailability.NextSlot;
 import com.sehatii.search.internal.query.DoctorSearch;
+import com.sehatii.shared.Clock;
 import com.sehatii.shared.ErrorCode;
 import com.sehatii.shared.InvalidFieldsException;
 import com.sehatii.shared.Problem;
@@ -38,14 +40,17 @@ import org.springframework.web.bind.annotation.RestController;
  * Only a value of the wrong type (a page that isn't a number, a date that isn't a date) is refused by Spring before
  * the limit.
  *
- * <p><b>What D2 applies</b> (S9-27 A, widened): every filter except the date range, and the name order. Until D4:
+ * <p><b>What it applies</b> (S9-27 A, widened; slice 6's D4): every filter, and two orders:
  * <ul>
- *   <li>{@code sort=EARLIEST}, or no sort, is answered in name order (family name, first name, id);</li>
- *   <li>{@code sort=PRICE} is refused: NOT_ALLOWED on {@code sort}, until V1-D builds the price sort (T-1514);</li>
- *   <li>{@code from} and {@code to} are accepted and not applied;</li>
- *   <li>every card's {@code nextAvailableAt} and each offering's are null, and {@code chips} is null: D4 computes
- *       them (slice 6 guide 0.4, section 2.1, says what that means for the frontend).</li>
+ *   <li>{@code sort=EARLIEST}, the default (BR-25): doctors with a next-available value first, by it; then the others;
+ *       ties and the others by family name, first name and id;</li>
+ *   <li>{@code sort=NAME}: family name, first name, id;</li>
+ *   <li>{@code sort=PRICE} is refused: NOT_ALLOWED on {@code sort}, until V1-D builds the price sort (T-1514).</li>
  * </ul>
+ * Each card carries its next-available value, its chips (the first day's starts of the offering with the earliest
+ * start, for the shortest type) and each offering's own first start, from IF-09 (S5-33 A). {@code from} and {@code
+ * to} bound that value: today to today + 28 days (contract 1.1), {@code to} not before {@code from}; outside, 400
+ * OUT_OF_RANGE with the bounds. A doctor with no value in the window still appears, after those with one (log 8.2).
  * Labels come in the language of {@code Accept-Language}, named in {@code Content-Language}, as on the reference lists.
  * The parameters are declared with the contract's schemas, so the contract check (T-9001) compares them as the
  * contract writes them.
@@ -84,7 +89,7 @@ class SearchController {
     record FirstDay(LocalDate date, List<Instant> startsAt) {
     }
 
-    /** D4 fills it; null until then. */
+    /** Null for a doctor with no next-available value. */
     record ResultChips(ChipType consultationType, long offeringId, FirstDay firstDay) {
     }
 
@@ -106,14 +111,19 @@ class SearchController {
     private static final int MAX_SIZE = 50;
     private static final int MAX_PRICE = 1_000_000;
 
+    /** {@code from} and {@code to}: today to today plus 28 days, inclusive (contract 1.1). */
+    private static final int MAX_DAYS_AHEAD = 28;
+
     private final DoctorSearch search;
     private final ReferenceData reference;
     private final RateLimiter limiter;
+    private final Clock clock;
 
-    SearchController(DoctorSearch search, ReferenceData reference, RateLimiter limiter) {
+    SearchController(DoctorSearch search, ReferenceData reference, RateLimiter limiter, Clock clock) {
         this.search = search;
         this.reference = reference;
         this.limiter = limiter;
+        this.clock = clock;
     }
 
     @GetMapping("/api/v1/search/doctors")
@@ -182,6 +192,17 @@ class SearchController {
         if (sort != null && !SORTS.contains(sort)) {
             problems.add(InvalidFieldsException.field("sort", ErrorCode.NOT_ALLOWED, Map.of("allowed", SORTS)));
         }
+        LocalDate today = LocalDate.ofInstant(clock.now(), Clock.ZONE);
+        LocalDate lastDay = today.plusDays(MAX_DAYS_AHEAD);
+        if (from != null && (from.isBefore(today) || from.isAfter(lastDay))) {
+            problems.add(InvalidFieldsException.field("from", ErrorCode.OUT_OF_RANGE,
+                    Map.of("min", today.toString(), "max", lastDay.toString())));
+        }
+        LocalDate toMin = from != null && !from.isBefore(today) ? from : today;
+        if (to != null && (to.isBefore(toMin) || to.isAfter(lastDay))) {
+            problems.add(InvalidFieldsException.field("to", ErrorCode.OUT_OF_RANGE,
+                    Map.of("min", toMin.toString(), "max", lastDay.toString())));
+        }
         range(problems, "page", pageNumber, 1, Integer.MAX_VALUE);
         range(problems, "size", pageSize, 1, MAX_SIZE);
         if (!problems.isEmpty()) {
@@ -192,7 +213,7 @@ class SearchController {
         response.setHeader(HttpHeaders.CONTENT_LANGUAGE, language);
         DoctorSearch.Page found = search.search(new DoctorSearch.Filter(specialtyCode, serviceCode, visit,
                 wilayaCode, communeCode, List.copyOf(new HashSet<>(languages)), Boolean.TRUE.equals(coverageAgreement),
-                minPrice, maxPrice, pageNumber, pageSize));
+                minPrice, maxPrice, "NAME".equals(sort) ? "NAME" : "EARLIEST", from, to, pageNumber, pageSize));
         return page(found, specialtyCode, serviceCode, wilayaCode, pageNumber, pageSize, language);
     }
 
@@ -252,9 +273,11 @@ class SearchController {
                     e.coverageAgreement(), hit.offerings().stream().anyMatch(o -> o.type().equals("VIDEO")),
                     "PHONE_ONLY".equals(e.bookingMode()), e.publicPhone());
             CardPrice price = e.lowestPrice() == null ? null : new CardPrice(e.lowestPrice(), e.lowestPriceTypeName());
+            NextSlot next = hit.next();
             List<ResultOffering> offerings = hit.matching().stream().map(o -> new ResultOffering(o.offeringId(),
-                    o.type(), offeringLine(o, wilayaCode, communeLabels, wilayaLabels), point(o), null)).toList();
-            items.add(new SearchResult(card, price, offerings, null, null));
+                    o.type(), offeringLine(o, wilayaCode, communeLabels, wilayaLabels), point(o),
+                    next == null ? null : next.offeringStarts().get(o.offeringId()))).toList();
+            items.add(new SearchResult(card, price, offerings, chips(next), next == null ? null : next.startAt()));
         }
         long totalPages = (found.totalItems() + size - 1) / size;
         return new SearchPage(term, items, page, size, found.totalItems(), totalPages);
@@ -272,6 +295,19 @@ class SearchController {
             case "HOME" -> new StructuredLabel("HOME_AREA", wilayaCode == null ? null : wilayas.get(wilayaCode));
             default -> new StructuredLabel("VIDEO", null);
         };
+    }
+
+    /**
+     * The card's chips (contract 1.1, ResultChips; S4-4): the shortest type (null when the doctor has none), the
+     * offering with the earliest start, and that day's starts; null when the doctor has no value.
+     */
+    private static ResultChips chips(NextSlot next) {
+        if (next == null) {
+            return null;
+        }
+        ChipType type = next.consultationType() == null ? null : new ChipType(next.consultationType().typeId(),
+                next.consultationType().name(), next.consultationType().durationMinutes());
+        return new ResultChips(type, next.offeringId(), new FirstDay(next.firstDay(), next.firstDayStarts()));
     }
 
     /** The map pin of a cabinet or a clinic (FR-SRC-07); null for video and home. */

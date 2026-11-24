@@ -5,9 +5,15 @@ import com.sehatii.scheduling.internal.domain.SlotGrid;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.PreparedStatementSetter;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -24,6 +30,28 @@ public class OccupyingAppointments {
 
     OccupyingAppointments(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+    }
+
+    /**
+     * The occupying appointments of these doctors overlapping [from, to), by doctor, in one query (S5-33 A: IF-09's
+     * second read). A doctor with none is absent.
+     */
+    public Map<Long, List<SlotGrid.Taken>> overlappingByDoctor(Collection<Long> doctorIds, Instant from, Instant to) {
+        Map<Long, List<SlotGrid.Taken>> byDoctor = new HashMap<>();
+        if (doctorIds.isEmpty()) {
+            return byDoctor;
+        }
+        Long[] ids = doctorIds.toArray(Long[]::new);
+        jdbc.query("select doctor_id, start_at, end_at from scheduling.appointment where doctor_id = any(?)"
+                + " and status in (" + OCCUPYING + ") and start_at < ? and end_at > ? order by doctor_id, start_at",
+                (PreparedStatementSetter) ps -> {
+                    ps.setArray(1, ps.getConnection().createArrayOf("bigint", ids));
+                    ps.setObject(2, OffsetDateTime.ofInstant(to, ZoneOffset.UTC));
+                    ps.setObject(3, OffsetDateTime.ofInstant(from, ZoneOffset.UTC));
+                }, (RowCallbackHandler) rs -> byDoctor.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>())
+                        .add(new SlotGrid.Taken(rs.getObject(2, OffsetDateTime.class).toInstant(),
+                                rs.getObject(3, OffsetDateTime.class).toInstant())));
+        return byDoctor;
     }
 
     /** The doctor's occupying appointments overlapping [from, to). */
