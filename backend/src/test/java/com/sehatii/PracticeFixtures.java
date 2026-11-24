@@ -1,6 +1,9 @@
 package com.sehatii;
 
 import com.sehatii.search.internal.readmodel.SearchReadModel;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -10,10 +13,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * Doctors for slice 6's search and doctor-page tests (slice 6 guide 0.4, section 2.2), written straight into
  * practitioner's tables as the doctor seed writes them, with the options those tests need: offerings with or without
  * a window, home coverage, languages, services, the coverage label, phone-only mode, the exposure, a bio, published
- * prices and types. {@link #index} puts a doctor in search's read model through its real code
- * ({@link SearchReadModel#refresh}), as an event would. {@link #deleteCreated} removes the doctors with their search
- * rows; the accounts go with {@link WebTestSupport.Accounts#deleteCreated}. Tests may write across schemas; the
- * application may not.
+ * prices and types; since slice 6's D4, the window days of an offering and occupying appointments. {@link #index}
+ * puts a doctor in search's read model through its real code ({@link SearchReadModel#refresh}), as an event would.
+ * {@link #deleteCreated} removes the doctors with their appointments and search rows; the accounts go with
+ * {@link WebTestSupport.Accounts#deleteCreated}. Tests may write across schemas; the application may not.
  *
  * <p>Fake data only (test plan 1.1, section 6). Every doctor gets the platform defaults of V010 unless a test sets
  * otherwise: appointments, guest level, free modification, a 6-hour window, 3 weeks, 20-minute slots, prices hidden,
@@ -27,8 +30,9 @@ public final class PracticeFixtures {
     public record Doctor(long doctorId, long accountId, String slug, List<Long> offeringIds, List<Long> typeIds) {
     }
 
+    /** {@code days}: the ISO days of its 09:00 to 12:00 windows; null for one window on a day of its own. */
     private record OfferingSpec(String type, String wilaya, String commune, boolean window, Integer priceOverride,
-            List<String[]> coverage) {
+            List<String[]> coverage, int[] days) {
     }
 
     private record TypeSpec(String name, int duration, Integer price, String description) {
@@ -38,6 +42,8 @@ public final class PracticeFixtures {
     private final WebTestSupport.Accounts accounts;
     private final SearchReadModel readModel;
     private final List<Doctor> created = new ArrayList<>();
+    private final List<Long> appointments = new ArrayList<>();
+    private final List<Long> profiles = new ArrayList<>();
 
     public PracticeFixtures(JdbcTemplate jdbc, WebTestSupport.Accounts accounts, SearchReadModel readModel) {
         this.jdbc = jdbc;
@@ -86,20 +92,21 @@ public final class PracticeFixtures {
 
         /** A CABINET or a CLINIC at this commune, with a window (Sunday to Thursday, 09:00 to 12:00). */
         public Builder inPerson(String type, String communeCode) {
-            offerings.add(new OfferingSpec(type, communeCode.substring(0, 2), communeCode, true, null, List.of()));
+            offerings.add(new OfferingSpec(type, communeCode.substring(0, 2), communeCode, true, null, List.of(),
+                    null));
             return this;
         }
 
         /** A CABINET with no window: not live (FR-OFF-14) unless the doctor is phone-only. */
         public Builder cabinetWithoutWindow(String communeCode) {
             offerings.add(new OfferingSpec("CABINET", communeCode.substring(0, 2), communeCode, false, null,
-                    List.of()));
+                    List.of(), null));
             return this;
         }
 
         /** A VIDEO offering, with a window or not, and an optional price override. */
         public Builder video(boolean window, Integer priceOverride) {
-            offerings.add(new OfferingSpec("VIDEO", null, null, window, priceOverride, List.of()));
+            offerings.add(new OfferingSpec("VIDEO", null, null, window, priceOverride, List.of(), null));
             return this;
         }
 
@@ -114,7 +121,15 @@ public final class PracticeFixtures {
                 coverage.add(area.length() == 2 ? new String[] { area, null }
                         : new String[] { area.substring(0, 2), area });
             }
-            offerings.add(new OfferingSpec("HOME", null, null, true, null, coverage));
+            offerings.add(new OfferingSpec("HOME", null, null, true, null, coverage, null));
+            return this;
+        }
+
+        /** The last offering's windows: 09:00 to 12:00 on each of these ISO days (1 Monday to 7 Sunday). */
+        public Builder windowDays(int... days) {
+            OfferingSpec o = offerings.removeLast();
+            offerings.add(new OfferingSpec(o.type(), o.wilaya(), o.commune(), true, o.priceOverride(), o.coverage(),
+                    days));
             return this;
         }
 
@@ -215,9 +230,12 @@ public final class PracticeFixtures {
                                 + " values (?, ?, ?) returning id", Long.class, doctor, o.type(), o.priceOverride());
                 offeringIds.add(offering);
                 if (o.window()) {
-                    int day = 1 + offeringIds.size() % 7;
-                    jdbc.update("insert into practitioner.availability_window (doctor_id, offering_id, day_of_week,"
-                            + " start_time, end_time) values (?, ?, ?, '09:00', '12:00')", doctor, offering, day);
+                    int[] days = o.days() != null ? o.days() : new int[] { 1 + offeringIds.size() % 7 };
+                    for (int day : days) {
+                        jdbc.update("insert into practitioner.availability_window (doctor_id, offering_id,"
+                                + " day_of_week, start_time, end_time) values (?, ?, ?, '09:00', '12:00')", doctor,
+                                offering, day);
+                    }
                 }
                 for (String[] area : o.coverage()) {
                     jdbc.update("insert into practitioner.offering_coverage_area (offering_id, wilaya_code,"
@@ -236,8 +254,31 @@ public final class PracticeFixtures {
         }
     }
 
-    /** Deletes the doctors this fixture created, their search rows first. */
+    /** An occupying (CONFIRMED) guest appointment of the doctor from {@code start}, on this offering. */
+    public void occupy(Doctor d, long offeringId, Instant start, int minutes) {
+        int n = SEQUENCE.incrementAndGet();
+        String phone = String.format("+2135598%05d", n % 100_000);
+        long profile = jdbc.queryForObject("insert into identity.patient_profile (kind, first_name, family_name, phone,"
+                + " language) values ('GUEST', 'Test', 'Guest', ?, 'fr') returning id", Long.class, phone);
+        profiles.add(profile);
+        appointments.add(jdbc.queryForObject("insert into scheduling.appointment (doctor_id, offering_id,"
+                + " offering_type, duration_minutes, start_at, end_at, status, origin, patient_profile_id, guest_phone,"
+                + " idempotency_key) values (?, ?, 'CABINET', ?, ?, ?, 'CONFIRMED', 'GUEST', ?, ?, gen_random_uuid())"
+                + " returning id", Long.class, d.doctorId(), offeringId, minutes,
+                OffsetDateTime.ofInstant(start, ZoneOffset.UTC),
+                OffsetDateTime.ofInstant(start.plusSeconds(60L * minutes), ZoneOffset.UTC), profile, phone));
+    }
+
+    /** Deletes the doctors this fixture created, their appointments and search rows first. */
     public void deleteCreated() {
+        for (Long id : appointments) {
+            jdbc.update("delete from scheduling.appointment where id = ?", id);
+        }
+        appointments.clear();
+        for (Long id : profiles) {
+            jdbc.update("delete from identity.patient_profile where id = ?", id);
+        }
+        profiles.clear();
         for (Doctor d : created) {
             jdbc.update("delete from search.doctor_entry where doctor_id = ? or slug = ?", d.doctorId(), d.slug());
             jdbc.update("delete from practitioner.offering_coverage_area where offering_id in (select id from"

@@ -14,7 +14,7 @@ import java.util.Optional;
  * offerings with their effective values, its windows placed on dates with the days off removed, and its consultation
  * types. Slice 6's D2 adds the search reads, {@link #listedDoctorIds} and {@link #doctorCards}, with the card facts
  * (names and the account's status through IF-01, the location line, the lowest published price); D4 adds
- * {@code practiceFacts}; slice 3 adds {@code application}.
+ * {@link #practiceFacts}, for IF-09; slice 3 adds {@code application}.
  *
  * <p>{@link #doctor} and {@link #offering} return an {@code Optional}, where class diagrams 1.2 write the bare type:
  * the booking engine must tell a missing id from a present one (a CN-9 line). Every read is at the moment of the
@@ -59,6 +59,15 @@ public interface PracticeQuery {
      * search never calls identity (slice 6 guide 0.3, section 2).
      */
     List<DoctorCard> doctorCards(Collection<Long> doctorIds);
+
+    /**
+     * S5-33 A, for IF-09 (scheduling note 1.1, section 6; class diagrams 1.2, section 9): what next-available needs for
+     * many doctors, in a fixed number of reads whatever their number. Per doctor: the mode, the horizon, the shortest
+     * active type (by duration, name, id; null with none), and each active offering's effective slot length with its
+     * active windows placed on the dates of from..to, days off removed. An id with no profile is left out. ST1's
+     * frozen last day comes with ST1.
+     */
+    List<PracticeFacts> practiceFacts(Collection<Long> doctorIds, LocalDate from, LocalDate to);
 
     /** A doctor's policies and slot default (the profile's columns; V004). */
     record DoctorFacts(long doctorId, long accountId, String slug, String specialtyCode, boolean active,
@@ -126,5 +135,14 @@ public interface PracticeQuery {
 
     /** A home offering's coverage area; a null commune is the whole wilaya. */
     record CoverageArea(String wilayaCode, String communeCode) {
+    }
+
+    /** One doctor's facts for next-available ({@link #practiceFacts}). */
+    record PracticeFacts(long doctorId, String bookingMode, int horizonWeeks, TypeFacts shortestType,
+            List<OfferingWindows> offerings) {
+    }
+
+    /** An active offering, its effective slot length, and its windows placed on dates, by date then start. */
+    record OfferingWindows(long offeringId, String type, int slotLengthMinutes, List<WindowFacts> windows) {
     }
 }

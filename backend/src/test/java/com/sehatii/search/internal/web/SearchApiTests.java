@@ -3,6 +3,7 @@ package com.sehatii.search.internal.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -119,10 +120,10 @@ class SearchApiTests extends WebTestBase {
                 .andExpect(jsonPath("$.items[0].offerings[0].locationLine.label").value("Constantine"))
                 .andExpect(jsonPath("$.items[0].offerings[0].point.lat").value(36.365))
                 .andExpect(jsonPath("$.items[0].offerings[0].point.lng").value(6.6147))
-                // D4 computes these (slice 6 guide 0.4, section 2.1)
-                .andExpect(jsonPath("$.items[0].offerings[0].nextAvailableAt").value(nullValue()))
-                .andExpect(jsonPath("$.items[0].chips").value(nullValue()))
-                .andExpect(jsonPath("$.items[0].nextAvailableAt").value(nullValue()))
+                // IF-09's value (slice 6's D4; T-2013 checks the values themselves on a fixed clock)
+                .andExpect(jsonPath("$.items[0].offerings[0].nextAvailableAt").value(notNullValue()))
+                .andExpect(jsonPath("$.items[0].chips.offeringId").value(amrani.offeringIds().get(0)))
+                .andExpect(jsonPath("$.items[0].nextAvailableAt").value(notNullValue()))
                 .andExpect(jsonPath("$.items[1].doctor.locationLine.label").value("El Khroub"))
                 .andExpect(jsonPath("$.items[1].doctor.videoAvailable").value(false));
 
@@ -206,19 +207,28 @@ class SearchApiTests extends WebTestBase {
     }
 
     @Test
-    void t4100_untilD4_earliestIsAnsweredInNameOrder_andTheDateRangeIsAcceptedNotApplied() throws Exception {
+    void t4100_bothSortsAnswer_andTheDateRangeIsBoundedToTwentyEightDays() throws Exception {
         PracticeFixtures.Doctor first = indexed(fixtures.doctor("Achour", SPECIALTY).inPerson("CABINET", "2501"));
         PracticeFixtures.Doctor second = indexed(fixtures.doctor("Brahimi", SPECIALTY).inPerson("CABINET", "2501"));
+        // both have the same window, so the same value: EARLIEST breaks the tie by name, as NAME orders
         for (String sort : new String[] { "EARLIEST", "NAME" }) {
             mvc.perform(search("specialtyCode", SPECIALTY, "wilayaCode", "25", "sort", sort))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.items[0].doctor.slug").value(first.slug()))
                     .andExpect(jsonPath("$.items[1].doctor.slug").value(second.slug()));
         }
-        String today = LocalDate.now(ZoneId.of("Africa/Algiers")).toString();
-        mvc.perform(search("specialtyCode", SPECIALTY, "wilayaCode", "25", "from", today, "to", today))
+        LocalDate today = LocalDate.now(ZoneId.of("Africa/Algiers"));
+        mvc.perform(search("specialtyCode", SPECIALTY, "wilayaCode", "25", "from", today.toString(), "to",
+                today.plusDays(28).toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(2));
+        mvc.perform(search("from", today.minusDays(1).toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("from"))
+                .andExpect(jsonPath("$.fieldErrors[0].code").value("OUT_OF_RANGE"));
+        mvc.perform(search("to", today.plusDays(29).toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("to"));
     }
 
     @Test

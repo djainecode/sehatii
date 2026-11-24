@@ -7,7 +7,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /**
  * The seed tests' clean-up (S7-24 A): every row of the four seeded doctors, found by licence key, email or the
  * phones of {@link SeedData#DOCTORS}, in practitioner and identity, plus the accounts a test made with those emails or
- * phones. Tests may join schemas; the application may not.
+ * phones; and, since slice 6's D2, their entries in search's read model, found by slug, which search's EV-09 consumer
+ * writes at each seed run. Tests may join schemas; the application may not.
  */
 final class SeededRows {
 
@@ -26,6 +27,10 @@ final class SeededRows {
         return quoted(SeedData.DOCTORS.stream().map(SeedData.Doctor::email).toList());
     }
 
+    static String slugs() {
+        return quoted(SeedData.DOCTORS.stream().map(SeedData.Doctor::slug).toList());
+    }
+
     static String phones() {
         return quoted(SeedData.DOCTORS.stream().map(SeedData.Doctor::phone).toList());
     }
@@ -38,6 +43,8 @@ final class SeededRows {
     }
 
     static void deleteAll(JdbcTemplate jdbc) {
+        // search's rows go with the search entries (offerings, coverage, terms and languages cascade inside search)
+        jdbc.update("delete from search.doctor_entry where slug in (" + slugs() + ")");
         String doctors = doctorIds(jdbc);
         jdbc.update("delete from practitioner.availability_window where doctor_id in (" + doctors + ")");
         jdbc.update("delete from practitioner.offering_coverage_area where offering_id in"
