@@ -56,6 +56,10 @@ services:
       # to start with a clear message if no admin exists and either is blank.
       SEHATII_FIRST_ADMIN_EMAIL: ${SEHATII_FIRST_ADMIN_EMAIL:-}
       SEHATII_FIRST_ADMIN_PASSWORD: ${SEHATII_FIRST_ADMIN_PASSWORD:-}
+      # The seeded doctors' password (S9-21 A; seed guide 0.3): the demo container gets only the variables listed
+      # here (it has no env_file). Empty when unset, and then the backend stops with a clear message while a seeded
+      # doctor is still missing.
+      SEHATII_SEED_DOCTOR_PASSWORD: ${SEHATII_SEED_DOCTOR_PASSWORD:-}
     ports:
       # Loopback only (S7-18, guide section 21): the reverse proxy on the laptop reaches the backend, and nothing on
       # the network does, so the forwarded headers the demo profile trusts can only come from the laptop itself.

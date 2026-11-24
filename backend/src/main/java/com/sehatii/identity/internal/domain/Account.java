@@ -88,6 +88,26 @@ public class Account {
     }
 
     /**
+     * The doctor seed (S9-21 A, S9-22 B; seed guide 0.3, section 6.1): a DOCTOR account that's active, verified and
+     * set up, with the configured password, so it logs in at once. No link (unlike EP-054's approval, slice 3).
+     */
+    public static Account seededDoctor(String email, String phone, String firstName, String familyName,
+            String language, String passwordHash, Instant now) {
+        Account account = new Account();
+        account.role = Role.DOCTOR;
+        account.email = email;
+        account.phone = phone;
+        account.firstName = firstName;
+        account.familyName = familyName;
+        account.passwordHash = passwordHash;
+        account.language = language;
+        account.status = AccountStatus.ACTIVE;
+        account.setupCompletedAt = now;
+        account.emailVerifiedAt = now;
+        return account;
+    }
+
+    /**
      * AC-01 (state diagrams 1.3): a registered patient, created when the registration's challenge is verified
      * (OT-02, EP-007). Active, with the password hash, names, phone, language and optional birth date the
      * registration waited with. The email is not verified yet (log 4.7: the account can log in and book before), and

@@ -15,6 +15,12 @@ sehatii:
   first-admin:
     email: ${SEHATII_FIRST_ADMIN_EMAIL:admin@dev.local}
     password: ${SEHATII_FIRST_ADMIN_PASSWORD:dev-only-admin-password}
+  # The doctor seed (S9-21 A; seed guide 0.3): Test Doctors A to D, each with an approved profile, offerings, windows
+  # and consultation types, created at startup if missing and never changed after; EV-09 for the four at each start.
+  # The password is test data 1.0's, not a secret: these accounts exist only in a local database.
+  seed:
+    enabled: true
+    doctor-password: ${SEHATII_SEED_DOCTOR_PASSWORD:TestPass-2026}
   # Log 9.7: in dev the SMS panel is open to anyone, and each simulated SMS is also one log line with its text.
   dev-tools: "OPEN"
   sms:

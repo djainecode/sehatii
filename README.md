@@ -61,6 +61,8 @@ When the log says `Started SehatiiApplication`, these answer:
 
 At its first start on an empty database, the dev profile creates an admin account, `admin@dev.local` with the password `dev-only-admin-password`. It exists only in your local database. To use your own instead, set `SEHATII_FIRST_ADMIN_EMAIL` and `SEHATII_FIRST_ADMIN_PASSWORD` in `backend/.env` before the first start.
 
+The dev profile also seeds four test doctors at startup, if they're missing: `doctor.a@test.local` to `doctor.d@test.local`, password `TestPass-2026`, each with an approved profile, offerings, weekly hours and consultation types. Once they exist the seed never changes them, so your edits survive a restart. If one of these emails already belongs to another account (a patient, say), that doctor is skipped with an error in the log and the others are seeded.
+
 Stop the backend with Ctrl+C. `docker compose stop` stops the database and Mailpit and keeps the data. `docker compose down -v` deletes this project's database, and only this project's: the Compose project is called `sehatii-skeleton`. The next start then rebuilds the database from the migrations.
 
 ## Run the tests
@@ -89,7 +91,7 @@ The demo runs the backend in a container next to the database, with JSON logs an
 docker compose --profile demo up -d --build
 ```
 
-On Linux, use `./mvnw` instead of `.\mvnw.cmd`. Before the demo's first start on an empty database, set `SEHATII_FIRST_ADMIN_EMAIL` and `SEHATII_FIRST_ADMIN_PASSWORD` in `backend/.env`: the demo has no throwaway admin, and it refuses to start without them. The backend listens on `127.0.0.1:8080` only. `docker compose --profile demo down` stops it.
+On Linux, use `./mvnw` instead of `.\mvnw.cmd`. Before the demo's first start on an empty database, set `SEHATII_FIRST_ADMIN_EMAIL`, `SEHATII_FIRST_ADMIN_PASSWORD` and `SEHATII_SEED_DOCTOR_PASSWORD` in `backend/.env`: the demo has no throwaway admin and no default password for the seeded doctors, and it refuses to start without them. The backend listens on `127.0.0.1:8080` only. `docker compose --profile demo down` stops it.
 
 ## Working on the code
 
@@ -109,5 +111,6 @@ On Linux, use `./mvnw` instead of `.\mvnw.cmd`. Before the demo's first start on
 | `./mvnw: Permission denied` (Linux) | `chmod +x mvnw` |
 | `illegal character '﻿'` when compiling | A file was saved with a BOM: save it again as UTF-8 without BOM |
 | The backend refuses to start with `SEHATII_FIRST_ADMIN_EMAIL` in the message | No admin exists yet and the demo profile has no default: set both first-admin variables in `backend/.env` |
+| The backend refuses to start with `SEHATII_SEED_DOCTOR_PASSWORD` in the message | A seeded doctor is still missing and the demo profile has no default password: set it in `backend/.env` |
 | The backend can't connect: `password authentication failed for user "sehatii"` | `backend/.env` was made again (`--force`, or a second clone) while the old database volume stayed. The volume keeps the first password. Either put the old `.env` back, or delete the local database with `docker compose down -v` |
 | The backend refuses to start with `checksum mismatch` | An applied migration was edited: restore the file, and put the change in a new migration |
