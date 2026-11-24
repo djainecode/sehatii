@@ -35,6 +35,31 @@ public class AccountRowsStore {
     }
 
     /**
+     * The doctor seed's adoption (S9-22 B): S5-28 A's channel choices if the account has none yet; an existing row,
+     * which holds the account's own choices, is kept.
+     */
+    public void insertChannelDefaultsIfMissing(long accountId) {
+        jdbc.update("insert into identity.channel_preference (account_id, email_enabled, sms_enabled)"
+                + " values (?, true, true) on conflict (account_id) do nothing", accountId);
+    }
+
+    /**
+     * The doctor seed's adoption of a DOCTOR account with no profile (S9-22 B): the configured password, active (any
+     * suspension cleared, as {@code account_suspension_ck} requires), the email verified and the setup completed
+     * if they weren't, and every unused link invalidated, as a password change would. Names and phone are kept. In
+     * plain SQL because the entity doesn't map the suspension columns. The number of rows changed.
+     */
+    public int adoptSeededDoctor(long accountId, String passwordHash, Instant now) {
+        jdbc.update("update identity.account_link set invalidated_at = ?, updated_at = ? where account_id = ?"
+                + " and used_at is null and invalidated_at is null", at(now), at(now), accountId);
+        return jdbc.update("update identity.account set password_hash = ?, status = 'ACTIVE', suspended_at = null,"
+                + " suspended_by_account_id = null, suspension_reason = null,"
+                + " email_verified_at = coalesce(email_verified_at, ?), setup_completed_at = coalesce(setup_completed_at, ?),"
+                + " updated_at = ?, version = version + 1 where id = ? and role = 'DOCTOR'",
+                passwordHash, at(now), at(now), at(now), accountId);
+    }
+
+    /**
      * Issues an account link of this kind (BR-05, BR-06; S5-02 B; S5-29 A): the row with its expiry and no token, whose
      * hash is set when notification mints the token at send time (IF-06). Any unused link of the same kind for the
      * account, expired or not, is invalidated first in the same transaction, because {@code account_link_live_uq}

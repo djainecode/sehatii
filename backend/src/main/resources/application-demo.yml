@@ -28,6 +28,12 @@ server:
 sehatii:
   # Log 9.7: in the demo the SMS panel needs an admin login, because the demo runs through a public tunnel.
   dev-tools: "ADMIN"
+  # The doctor seed (S9-21 A; seed guide 0.3): on in the demo too. No default password, on purpose: set
+  # SEHATII_SEED_DOCTOR_PASSWORD in backend/.env (compose.yaml passes it). While a seeded doctor is missing, a blank
+  # value stops startup with a clear message; once the four exist it isn't read again.
+  seed:
+    enabled: true
+    doctor-password: ${SEHATII_SEED_DOCTOR_PASSWORD:}
 
 logging:
   structured:

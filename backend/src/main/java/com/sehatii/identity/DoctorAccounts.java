@@ -1,0 +1,44 @@
+package com.sehatii.identity;
+
+import java.util.function.LongPredicate;
+
+/**
+ * IF-02 {@code DoctorAccounts} (module map 1.2; class diagrams 1.2, section 9): doctor accounts, which practitioner
+ * asks identity for. The doctor seed builds the interface with one method, {@link #ensureSeededDoctor}, which isn't
+ * among class diagrams 1.2's methods (a CN-9 line). Slice 3 adds IF-02's own methods ({@code checkFree},
+ * {@code createDoctorAccount}, {@code renameDoctor}, {@code setupLink}).
+ */
+public interface DoctorAccounts {
+
+    /**
+     * The doctor seed only (S9-21 A, S9-22 B): make sure the account of a seeded doctor exists, in the caller's
+     * transaction, and say what was done.
+     * <ul>
+     * <li>No account has the email: one is created with role DOCTOR, active, the email verified and set up, the
+     * password hashed from {@code password}, and S5-28 A's channel choices; no link, no event, no message (as AC-07
+     * does for the first admin). Refused if another account already has the phone (BR-02).</li>
+     * <li>A DOCTOR account has the email and {@code hasProfile} says it has no doctor profile: it's adopted. Its
+     * password becomes {@code password}, it's made active, verified and set up; its names and phone are kept.</li>
+     * <li>Anything else (another role, or a DOCTOR account that already has a profile): refused, nothing written.</li>
+     * </ul>
+     *
+     * @param hasProfile asked with the existing account's id; true if practitioner already has a profile for it
+     */
+    SeededDoctorAccount ensureSeededDoctor(SeedDoctor doctor, String password, LongPredicate hasProfile);
+
+    /** A seeded doctor's account data: names, email, phone (E.164) and language ({@code ar}, {@code fr}, {@code en}). */
+    record SeedDoctor(String firstName, String familyName, String email, String phone, String language) {
+    }
+
+    /** What {@link #ensureSeededDoctor} did. {@code accountId} is null when refused; {@code reason} only then. */
+    record SeededDoctorAccount(Outcome outcome, Long accountId, String reason) {
+
+        public enum Outcome {
+            CREATED, ADOPTED, REFUSED
+        }
+
+        public boolean refused() {
+            return outcome == Outcome.REFUSED;
+        }
+    }
+}
