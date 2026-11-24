@@ -3,6 +3,7 @@ package com.sehatii.practitioner;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,8 +12,9 @@ import java.util.Optional;
  * read about a doctor's practice, on practitioner's own tables only. The doctor seed builds the first part, the reads
  * that slots and booking need (S9-19 C; seed guide 0.3, section 6.2): the doctor's policies and slot default, its
  * offerings with their effective values, its windows placed on dates with the days off removed, and its consultation
- * types. Slice 6 adds the search reads ({@code listedDoctorIds}, {@code doctorCards}, {@code practiceFacts}) and the
- * card facts (names through IF-01, place lines); slice 3 adds {@code application}.
+ * types. Slice 6's D2 adds the search reads, {@link #listedDoctorIds} and {@link #doctorCards}, with the card facts
+ * (names and the account's status through IF-01, the location line, the lowest published price); D4 adds
+ * {@code practiceFacts}; slice 3 adds {@code application}.
  *
  * <p>{@link #doctor} and {@link #offering} return an {@code Optional}, where class diagrams 1.2 write the bare type:
  * the booking engine must tell a missing id from a present one (a CN-9 line). Every read is at the moment of the
@@ -44,6 +46,20 @@ public interface PracticeQuery {
     /** The doctor's active consultation types, by duration then name. Empty for a doctor with none (test data 1.0's case). */
     List<TypeFacts> consultationTypes(long doctorId);
 
+    /**
+     * JB-08 (job catalog 1.2): the doctors that practitioner's own tables list, by id: an active profile (every profile
+     * is an approved doctor's) with at least one live offering (FR-OFF-14). The account's suspension is identity's,
+     * so it isn't applied here: {@link DoctorCard#listed()} applies it.
+     */
+    List<Long> listedDoctorIds();
+
+    /**
+     * The card facts of these doctors, in one batch (JB-08 reads 50 at a time; search's event consumers read one), by
+     * id. An id with no profile is left out. The names and the account's status come from IF-01 in one call, so
+     * search never calls identity (slice 6 guide 0.3, section 2).
+     */
+    List<DoctorCard> doctorCards(Collection<Long> doctorIds);
+
     /** A doctor's policies and slot default (the profile's columns; V004). */
     record DoctorFacts(long doctorId, long accountId, String slug, String specialtyCode, boolean active,
             String bookingMode, String minimumLevel, String modificationPolicy, int cancellationWindowHours,
@@ -67,5 +83,48 @@ public interface PracticeQuery {
 
     /** An active consultation type. */
     record TypeFacts(long typeId, String name, int durationMinutes, Integer price, String description) {
+    }
+
+    /**
+     * A doctor's card facts (class diagrams 1.2: IF-07's {@code DoctorCard}; contract fit 1.0: DoctorCard and
+     * search's {@code doctor_entry}).
+     *
+     * @param accountStatus IF-01's status of the doctor's account, ACTIVE or SUSPENDED
+     * @param photoVersion the photo's version, null when the doctor has no photo
+     * @param verified the licence was checked at approval (FR-DOC-10): set for every profile
+     * @param locationKind FR-DOC-09: COMMUNE (the first live in-person offering's commune), else VIDEO (a live video
+     *     offering), else HOME_AREA (the wilaya of the first home coverage area); contract fit 1.0, DoctorCard
+     * @param locationCode the commune or wilaya code; null for VIDEO, and when the doctor has no live offering
+     * @param lowestPrice the lowest effective price (FR-SVC-08) over the live offerings and the active types, null
+     *     when prices are hidden (BR-26: every v1 doctor) or none is set
+     * @param lowestPriceTypeName the type's name when the lowest price is a type's own price
+     * @param listed FR-OFF-14: an active profile, an ACTIVE account and at least one live offering; and a card that
+     *     can be shown, with a location line and the account's names (a doctor whose only live offering is a home
+     *     offering with no coverage area isn't listed)
+     * @param spokenLanguages the language codes, in code order
+     * @param services the catalog services the doctor matches (picks, and custom labels mapped to the catalog;
+     *     FR-SVC-04), in code order
+     * @param offerings the live offerings, by type order (CABINET, CLINIC, VIDEO, HOME), then id
+     */
+    record DoctorCard(long doctorId, long accountId, String accountStatus, String slug, String firstName,
+            String familyName, String specialtyCode, Integer photoVersion, boolean verified,
+            boolean coverageAgreement, String bookingMode, String publicPhone, String profileExposure,
+            String locationKind, String locationCode, Integer lowestPrice, String lowestPriceTypeName,
+            boolean listed, List<String> spokenLanguages, List<String> services, List<CardOffering> offerings) {
+    }
+
+    /**
+     * A live offering on the card (FR-OFF-14): active, with at least one active window, or an in-person offering of a
+     * phone-only doctor.
+     *
+     * @param bookable false for CABINET and CLINIC of a PHONE_ONLY doctor (FR-MOD-02)
+     * @param coverage HOME's coverage areas, by wilaya then commune (a whole wilaya first); empty for the others
+     */
+    record CardOffering(long offeringId, String type, boolean bookable, String wilayaCode, String communeCode,
+            BigDecimal lat, BigDecimal lng, List<CoverageArea> coverage) {
+    }
+
+    /** A home offering's coverage area; a null commune is the whole wilaya. */
+    record CoverageArea(String wilayaCode, String communeCode) {
     }
 }

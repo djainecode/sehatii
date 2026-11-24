@@ -1,0 +1,262 @@
+package com.sehatii;
+
+import com.sehatii.search.internal.readmodel.SearchReadModel;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * Doctors for slice 6's search and doctor-page tests (slice 6 guide 0.4, section 2.2), written straight into
+ * practitioner's tables as the doctor seed writes them, with the options those tests need: offerings with or without
+ * a window, home coverage, languages, services, the coverage label, phone-only mode, the exposure, a bio, published
+ * prices and types. {@link #index} puts a doctor in search's read model through its real code
+ * ({@link SearchReadModel#refresh}), as an event would. {@link #deleteCreated} removes the doctors with their search
+ * rows; the accounts go with {@link WebTestSupport.Accounts#deleteCreated}. Tests may write across schemas; the
+ * application may not.
+ *
+ * <p>Fake data only (test plan 1.1, section 6). Every doctor gets the platform defaults of V010 unless a test sets
+ * otherwise: appointments, guest level, free modification, a 6-hour window, 3 weeks, 20-minute slots, prices hidden,
+ * exposure (b).
+ */
+public final class PracticeFixtures {
+
+    private static final AtomicInteger SEQUENCE = new AtomicInteger();
+
+    /** A created doctor: ids, slug, and its offerings' ids in the order they were added. */
+    public record Doctor(long doctorId, long accountId, String slug, List<Long> offeringIds, List<Long> typeIds) {
+    }
+
+    private record OfferingSpec(String type, String wilaya, String commune, boolean window, Integer priceOverride,
+            List<String[]> coverage) {
+    }
+
+    private record TypeSpec(String name, int duration, Integer price, String description) {
+    }
+
+    private final JdbcTemplate jdbc;
+    private final WebTestSupport.Accounts accounts;
+    private final SearchReadModel readModel;
+    private final List<Doctor> created = new ArrayList<>();
+
+    public PracticeFixtures(JdbcTemplate jdbc, WebTestSupport.Accounts accounts, SearchReadModel readModel) {
+        this.jdbc = jdbc;
+        this.accounts = accounts;
+        this.readModel = readModel;
+    }
+
+    /** Starts a doctor with this family name and specialty. */
+    public Builder doctor(String familyName, String specialtyCode) {
+        return new Builder(familyName, specialtyCode);
+    }
+
+    /** Rewrites the doctor's rows in search's read model, as EV-09, EV-11 or EV-12 would. */
+    public void index(Doctor d) {
+        readModel.refresh(d.doctorId());
+    }
+
+    public final class Builder {
+
+        private final String familyName;
+        private final String specialty;
+        private String firstName = "Test";
+        private final List<OfferingSpec> offerings = new ArrayList<>();
+        private final List<TypeSpec> types = new ArrayList<>();
+        private List<String> languages = List.of("ar", "fr");
+        private List<String> services = List.of();
+        private boolean coverageAgreement;
+        private String publicPhone;
+        private boolean phoneOnly;
+        private String exposure = "FULL_AT_BOOKING";
+        private String bioText;
+        private String bioLanguage;
+        private String priceVisibility = "HIDDEN";
+        private Integer defaultPrice;
+        private boolean active = true;
+
+        private Builder(String familyName, String specialty) {
+            this.familyName = familyName;
+            this.specialty = specialty;
+        }
+
+        public Builder firstName(String name) {
+            firstName = name;
+            return this;
+        }
+
+        /** A CABINET or a CLINIC at this commune, with a window (Sunday to Thursday, 09:00 to 12:00). */
+        public Builder inPerson(String type, String communeCode) {
+            offerings.add(new OfferingSpec(type, communeCode.substring(0, 2), communeCode, true, null, List.of()));
+            return this;
+        }
+
+        /** A CABINET with no window: not live (FR-OFF-14) unless the doctor is phone-only. */
+        public Builder cabinetWithoutWindow(String communeCode) {
+            offerings.add(new OfferingSpec("CABINET", communeCode.substring(0, 2), communeCode, false, null,
+                    List.of()));
+            return this;
+        }
+
+        /** A VIDEO offering, with a window or not, and an optional price override. */
+        public Builder video(boolean window, Integer priceOverride) {
+            offerings.add(new OfferingSpec("VIDEO", null, null, window, priceOverride, List.of()));
+            return this;
+        }
+
+        public Builder video() {
+            return video(true, null);
+        }
+
+        /** A HOME offering with a window, covering these areas: a two-digit wilaya, or a four-digit commune. */
+        public Builder home(String... areas) {
+            List<String[]> coverage = new ArrayList<>();
+            for (String area : areas) {
+                coverage.add(area.length() == 2 ? new String[] { area, null }
+                        : new String[] { area.substring(0, 2), area });
+            }
+            offerings.add(new OfferingSpec("HOME", null, null, true, null, coverage));
+            return this;
+        }
+
+        public Builder languages(String... codes) {
+            languages = List.of(codes);
+            return this;
+        }
+
+        public Builder services(String... codes) {
+            services = List.of(codes);
+            return this;
+        }
+
+        public Builder coverageAgreement() {
+            coverageAgreement = true;
+            return this;
+        }
+
+        /** Phone-only mode with this public number (doctor_profile_phone_only_ck). */
+        public Builder phoneOnly(String phone) {
+            phoneOnly = true;
+            publicPhone = phone;
+            return this;
+        }
+
+        public Builder exposure(String value) {
+            exposure = value;
+            return this;
+        }
+
+        public Builder bio(String text, String language) {
+            bioText = text;
+            bioLanguage = language;
+            return this;
+        }
+
+        /** Prices SHOWN, with this doctor default (null for none). */
+        public Builder pricesShown(Integer defaultPriceDinars) {
+            priceVisibility = "SHOWN";
+            defaultPrice = defaultPriceDinars;
+            return this;
+        }
+
+        public Builder type(String name, int duration, Integer price, String description) {
+            types.add(new TypeSpec(name, duration, price, description));
+            return this;
+        }
+
+        public Builder inactive() {
+            active = false;
+            return this;
+        }
+
+        public Doctor create() {
+            int n = SEQUENCE.incrementAndGet();
+            long account = accounts.create("DOCTOR");
+            jdbc.update("update identity.account set first_name = ?, family_name = ? where id = ?", firstName,
+                    familyName, account);
+            String licence = "FIX-LIC-" + n + "-" + System.nanoTime();
+            long file = jdbc.queryForObject("insert into practitioner.file_record (purpose, owner_id, original_name,"
+                    + " content_type, size_bytes, checksum_sha256, storage_key, removed_at) values"
+                    + " ('APPLICATION_DOCUMENT', 0, 'x.pdf', 'application/pdf', 1, sha256(''::bytea), null, now())"
+                    + " returning id", Long.class);
+            long application = jdbc.queryForObject("insert into practitioner.application (first_name, family_name,"
+                    + " email, phone, specialty_code, licence_number, licence_key, wilaya_code, status, submitted_at,"
+                    + " decided_at, decided_by_account_id, document_file_id, account_id, language) values (?, ?, ?, ?,"
+                    + " ?, ?, ?, '25', 'APPROVED', now(), now(), ?, ?, ?, 'fr') returning id", Long.class, firstName,
+                    familyName, "fixture-doctor-" + n + "@test.local", String.format("+2135596%05d", n % 100_000),
+                    specialty, licence, licence.toLowerCase(), account, file, account);
+            jdbc.update("update practitioner.file_record set owner_id = ? where id = ?", application, file);
+            String slug = "fixture-" + n + "-" + Long.toString(System.nanoTime(), 36);
+            long doctor = jdbc.queryForObject("insert into practitioner.doctor_profile (account_id, application_id,"
+                    + " slug, specialty_code, licence_number, licence_key, verified_at, verified_by_account_id,"
+                    + " bio_text, bio_language, public_phone, coverage_agreement, booking_mode, minimum_level,"
+                    + " modification_policy, cancellation_window_hours, horizon_weeks, default_slot_length_minutes,"
+                    + " default_price, price_visibility, profile_exposure, allowed_email, allowed_sms, active)"
+                    + " values (?, ?, ?, ?, ?, ?, now(), ?, ?, ?, ?, ?, ?, 'GUEST', 'FREE', 6, 3, 20, ?, ?, ?, true,"
+                    + " false, ?) returning id", Long.class, account, application, slug, specialty, licence,
+                    licence.toLowerCase(), account, bioText, bioLanguage, publicPhone, coverageAgreement,
+                    phoneOnly ? "PHONE_ONLY" : "APPOINTMENTS", defaultPrice, priceVisibility, exposure, active);
+            for (String language : languages) {
+                jdbc.update("insert into practitioner.doctor_spoken_language (doctor_id, language_code) values (?, ?)",
+                        doctor, language);
+            }
+            for (String service : services) {
+                jdbc.update("insert into practitioner.doctor_service (doctor_id, service_code) values (?, ?)", doctor,
+                        service);
+            }
+            List<Long> offeringIds = new ArrayList<>();
+            for (OfferingSpec o : offerings) {
+                boolean inPerson = o.type().equals("CABINET") || o.type().equals("CLINIC");
+                long offering = inPerson
+                        ? jdbc.queryForObject("insert into practitioner.offering (doctor_id, type, address_line,"
+                                + " wilaya_code, commune_code, lat, lng, price_override) values (?, ?, ?, ?, ?,"
+                                + " 36.3650, 6.6147, ?) returning id", Long.class, doctor, o.type(),
+                                "1 Rue des Tests " + familyName, o.wilaya(), o.commune(), o.priceOverride())
+                        : jdbc.queryForObject("insert into practitioner.offering (doctor_id, type, price_override)"
+                                + " values (?, ?, ?) returning id", Long.class, doctor, o.type(), o.priceOverride());
+                offeringIds.add(offering);
+                if (o.window()) {
+                    int day = 1 + offeringIds.size() % 7;
+                    jdbc.update("insert into practitioner.availability_window (doctor_id, offering_id, day_of_week,"
+                            + " start_time, end_time) values (?, ?, ?, '09:00', '12:00')", doctor, offering, day);
+                }
+                for (String[] area : o.coverage()) {
+                    jdbc.update("insert into practitioner.offering_coverage_area (offering_id, wilaya_code,"
+                            + " commune_code) values (?, ?, ?)", offering, area[0], area[1]);
+                }
+            }
+            List<Long> typeIds = new ArrayList<>();
+            for (TypeSpec t : types) {
+                typeIds.add(jdbc.queryForObject("insert into practitioner.consultation_type (doctor_id, name,"
+                        + " duration_minutes, price, description) values (?, ?, ?, ?, ?) returning id", Long.class,
+                        doctor, t.name(), t.duration(), t.price(), t.description()));
+            }
+            Doctor d = new Doctor(doctor, account, slug, List.copyOf(offeringIds), List.copyOf(typeIds));
+            created.add(d);
+            return d;
+        }
+    }
+
+    /** Deletes the doctors this fixture created, their search rows first. */
+    public void deleteCreated() {
+        for (Doctor d : created) {
+            jdbc.update("delete from search.doctor_entry where doctor_id = ? or slug = ?", d.doctorId(), d.slug());
+            jdbc.update("delete from practitioner.offering_coverage_area where offering_id in (select id from"
+                    + " practitioner.offering where doctor_id = ?)", d.doctorId());
+            jdbc.update("delete from practitioner.availability_window where doctor_id = ?", d.doctorId());
+            jdbc.update("delete from practitioner.consultation_type where doctor_id = ?", d.doctorId());
+            jdbc.update("delete from practitioner.day_off where doctor_id = ?", d.doctorId());
+            jdbc.update("delete from practitioner.offering where doctor_id = ?", d.doctorId());
+            jdbc.update("delete from practitioner.doctor_spoken_language where doctor_id = ?", d.doctorId());
+            jdbc.update("delete from practitioner.doctor_service where doctor_id = ?", d.doctorId());
+            jdbc.update("delete from practitioner.custom_label where doctor_id = ?", d.doctorId());
+            Long application = jdbc.queryForObject("select application_id from practitioner.doctor_profile"
+                    + " where id = ?", Long.class, d.doctorId());
+            Long file = jdbc.queryForObject("select document_file_id from practitioner.application where id = ?",
+                    Long.class, application);
+            jdbc.update("delete from practitioner.doctor_profile where id = ?", d.doctorId());
+            jdbc.update("delete from practitioner.application where id = ?", application);
+            jdbc.update("delete from practitioner.file_record where id = ?", file);
+        }
+        created.clear();
+    }
+}

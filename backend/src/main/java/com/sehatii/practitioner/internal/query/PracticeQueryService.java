@@ -1,20 +1,34 @@
 package com.sehatii.practitioner.internal.query;
 
+import com.sehatii.identity.AccountDirectory;
+import com.sehatii.identity.AccountView;
 import com.sehatii.practitioner.PracticeQuery;
+import java.math.BigDecimal;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.PreparedStatementSetter;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * IF-07 {@link PracticeQuery}, the first part (seed guide 0.3, section 6.2), in plain SQL on practitioner's tables
- * (V004). Read-only; it joins the caller's transaction when there is one (the booking engine's, after its lock).
+ * IF-07 {@link PracticeQuery}, in plain SQL on practitioner's tables (V004): the first part (seed guide 0.3, section
+ * 6.2) and slice 6's search reads (slice 6 guide 0.4, section 2). Read-only; it joins the caller's transaction when
+ * there is one (the booking engine's, after its lock; search's consumer's).
  */
 @Service
 class PracticeQueryService implements PracticeQuery {
@@ -33,10 +47,24 @@ class PracticeQueryService implements PracticeQuery {
             + " coalesce(o.modification_policy_override, d.modification_policy) as modification_policy"
             + " from practitioner.offering o join practitioner.doctor_profile d on d.id = o.doctor_id";
 
-    private final JdbcTemplate jdbc;
+    /** The type order of the offerings (CABINET, CLINIC, VIDEO, HOME). */
+    private static final String TYPE_ORDER =
+            "array_position(array['CABINET','CLINIC','VIDEO','HOME']::varchar[], o.type)";
 
-    PracticeQueryService(JdbcTemplate jdbc) {
+    /**
+     * FR-OFF-14's live offering, for an offering {@code o} of a doctor {@code d}: active, and either at least one
+     * active window, or an in-person offering of a doctor in phone-only mode (the queue-mode condition comes with ST1).
+     */
+    static final String LIVE = "o.active and (exists (select 1 from practitioner.availability_window w"
+            + " where w.offering_id = o.id and w.active) or (o.type in ('CABINET','CLINIC')"
+            + " and d.booking_mode = 'PHONE_ONLY'))";
+
+    private final JdbcTemplate jdbc;
+    private final AccountDirectory accounts;
+
+    PracticeQueryService(JdbcTemplate jdbc, AccountDirectory accounts) {
         this.jdbc = jdbc;
+        this.accounts = accounts;
     }
 
     @Override
@@ -70,8 +98,7 @@ class PracticeQueryService implements PracticeQuery {
     @Override
     @Transactional(readOnly = true)
     public List<OfferingFacts> offerings(long doctorId) {
-        return jdbc.query(OFFERING_SELECT + " where o.doctor_id = ? and o.active order by"
-                + " array_position(array['CABINET','CLINIC','VIDEO','HOME']::varchar[], o.type), o.id",
+        return jdbc.query(OFFERING_SELECT + " where o.doctor_id = ? and o.active order by " + TYPE_ORDER + ", o.id",
                 (rs, n) -> offeringFacts(rs), doctorId);
     }
 
@@ -115,6 +142,128 @@ class PracticeQueryService implements PracticeQuery {
                 (rs, n) -> new TypeFacts(rs.getLong(1), rs.getString(2), rs.getInt(3), integer(rs, 4),
                         rs.getString(5)),
                 doctorId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> listedDoctorIds() {
+        return jdbc.queryForList("select d.id from practitioner.doctor_profile d where d.active and exists (select 1"
+                + " from practitioner.offering o where o.doctor_id = d.id and " + LIVE + ") order by d.id", Long.class);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DoctorCard> doctorCards(Collection<Long> doctorIds) {
+        LinkedHashSet<Long> ids = new LinkedHashSet<>(doctorIds);
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Long[] idArray = ids.toArray(Long[]::new);
+
+        Map<Long, ProfileRow> profiles = new LinkedHashMap<>();
+        jdbc.query("select id, account_id, slug, specialty_code, photo_file_id, photo_version,"
+                + " verified_at is not null as verified, coverage_agreement, booking_mode, public_phone,"
+                + " profile_exposure, price_visibility, active from practitioner.doctor_profile where id = any(?)"
+                + " order by id", bigints(idArray, 1), (RowCallbackHandler) rs -> {
+                    rs.getLong("photo_file_id");
+                    Integer photoVersion = rs.wasNull() ? null : rs.getInt("photo_version");
+                    profiles.put(rs.getLong("id"), new ProfileRow(rs.getLong("id"), rs.getLong("account_id"),
+                            rs.getString("slug"), rs.getString("specialty_code"), photoVersion,
+                            rs.getBoolean("verified"), rs.getBoolean("coverage_agreement"),
+                            rs.getString("booking_mode"), rs.getString("public_phone"),
+                            rs.getString("profile_exposure"), rs.getString("price_visibility"),
+                            rs.getBoolean("active")));
+                });
+        if (profiles.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, List<String>> languages = new HashMap<>();
+        jdbc.query("select doctor_id, language_code from practitioner.doctor_spoken_language where doctor_id = any(?)"
+                + " order by doctor_id, language_code", bigints(idArray, 1), (RowCallbackHandler) rs ->
+                languages.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>()).add(rs.getString(2)));
+
+        Map<Long, List<String>> services = new HashMap<>();
+        jdbc.query("select doctor_id, service_code from practitioner.doctor_service where doctor_id = any(?)"
+                + " union select doctor_id, catalog_code from practitioner.custom_label where doctor_id = any(?)"
+                + " and catalog_code is not null order by 1, 2", bigints(idArray, 1, 2), (RowCallbackHandler) rs ->
+                services.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>()).add(rs.getString(2)));
+
+        Map<Long, List<LiveRow>> live = new HashMap<>();
+        jdbc.query("select o.id, o.doctor_id, o.type, o.wilaya_code, o.commune_code, o.lat, o.lng, d.booking_mode,"
+                + " coalesce(o.price_override, d.default_price) as price"
+                + " from practitioner.offering o join practitioner.doctor_profile d on d.id = o.doctor_id"
+                + " where o.doctor_id = any(?) and " + LIVE + " order by o.doctor_id, " + TYPE_ORDER + ", o.id",
+                bigints(idArray, 1), (RowCallbackHandler) rs -> {
+                    String type = rs.getString("type");
+                    boolean inPerson = type.equals("CABINET") || type.equals("CLINIC");
+                    live.computeIfAbsent(rs.getLong("doctor_id"), k -> new ArrayList<>()).add(new LiveRow(
+                            rs.getLong("id"), type, !(inPerson && "PHONE_ONLY".equals(rs.getString("booking_mode"))),
+                            rs.getString("wilaya_code"), rs.getString("commune_code"), rs.getBigDecimal("lat"),
+                            rs.getBigDecimal("lng"), integer(rs, "price")));
+                });
+
+        Long[] offeringIds = live.values().stream().flatMap(List::stream).map(LiveRow::offeringId)
+                .toArray(Long[]::new);
+        Map<Long, List<CoverageArea>> coverage = new HashMap<>();
+        if (offeringIds.length > 0) {
+            jdbc.query("select offering_id, wilaya_code, commune_code from practitioner.offering_coverage_area"
+                    + " where offering_id = any(?) order by offering_id, wilaya_code, commune_code nulls first",
+                    bigints(offeringIds, 1), (RowCallbackHandler) rs -> coverage.computeIfAbsent(rs.getLong(1),
+                            k -> new ArrayList<>()).add(new CoverageArea(rs.getString(2), rs.getString(3))));
+        }
+
+        Map<Long, List<CardRules.TypePrice>> types = new HashMap<>();
+        jdbc.query("select doctor_id, name, price from practitioner.consultation_type where doctor_id = any(?)"
+                + " and active order by doctor_id, duration_minutes, name, id", bigints(idArray, 1),
+                (RowCallbackHandler) rs -> types.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>())
+                        .add(new CardRules.TypePrice(rs.getString(2), integer(rs, 3))));
+
+        Map<Long, AccountView> accountsById = accounts.accounts(profiles.values().stream().map(ProfileRow::accountId)
+                .toList()).stream().collect(Collectors.toMap(AccountView::accountId, Function.identity()));
+
+        List<DoctorCard> cards = new ArrayList<>();
+        for (ProfileRow p : profiles.values()) {
+            List<LiveRow> rows = live.getOrDefault(p.id(), List.of());
+            List<CardOffering> offerings = rows.stream().map(r -> new CardOffering(r.offeringId(), r.type(),
+                    r.bookable(), r.wilayaCode(), r.communeCode(), r.lat(), r.lng(),
+                    List.copyOf(coverage.getOrDefault(r.offeringId(), List.of())))).toList();
+            CardRules.Location location = CardRules.location(offerings);
+            CardRules.Price price = CardRules.lowestPrice(p.priceVisibility(),
+                    rows.stream().map(r -> new CardRules.OfferingPrice(r.offeringId(), r.price())).toList(),
+                    types.getOrDefault(p.id(), List.of()));
+            AccountView account = accountsById.get(p.accountId());
+            String status = account == null ? "MISSING" : account.status();
+            // FR-OFF-14, and a card that can be shown: a location line (a home offering with no coverage area and
+            // nothing else live gives none) and the account's names.
+            boolean listed = p.active() && "ACTIVE".equals(status) && !offerings.isEmpty() && location.kind() != null
+                    && account.firstName() != null && account.familyName() != null;
+            cards.add(new DoctorCard(p.id(), p.accountId(), status, p.slug(),
+                    account == null ? null : account.firstName(), account == null ? null : account.familyName(),
+                    p.specialtyCode(), p.photoVersion(), p.verified(), p.coverageAgreement(), p.bookingMode(),
+                    p.publicPhone(), p.profileExposure(), location.kind(), location.code(), price.amount(),
+                    price.forType(), listed, List.copyOf(languages.getOrDefault(p.id(), List.of())),
+                    List.copyOf(services.getOrDefault(p.id(), List.of())), offerings));
+        }
+        return cards;
+    }
+
+    private record ProfileRow(long id, long accountId, String slug, String specialtyCode, Integer photoVersion,
+            boolean verified, boolean coverageAgreement, String bookingMode, String publicPhone,
+            String profileExposure, String priceVisibility, boolean active) {
+    }
+
+    private record LiveRow(long offeringId, String type, boolean bookable, String wilayaCode, String communeCode,
+            BigDecimal lat, BigDecimal lng, Integer price) {
+    }
+
+    /** Sets the same {@code bigint[]} at each of these positions (JDBC counts from 1). */
+    private static PreparedStatementSetter bigints(Long[] ids, int... positions) {
+        return (PreparedStatement ps) -> {
+            for (int position : positions) {
+                ps.setArray(position, ps.getConnection().createArrayOf("bigint", ids));
+            }
+        };
     }
 
     private record WindowRow(long id, long offeringId, int dayOfWeek, LocalTime start, LocalTime end) {

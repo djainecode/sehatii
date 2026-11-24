@@ -7,7 +7,8 @@ import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
 /**
- * S9-24 B (slice 6 guide 0.2, section 5): the operations whose access cookie {@link AccessCookieFilter} doesn't read.
+ * S9-24 B (slice 6 guide 0.2, section 5; 9 entries since slice 6's D2): the operations whose access cookie
+ * {@link AccessCookieFilter} doesn't read.
  * They are exactly the operations the code serves that have no 401 in contract 1.1, outside {@code /api/v1/auth/**}
  * and {@code /api/v1/guest/**} (which keep their own rule, S7-17 A and S9-13 A). A token that expired or doesn't
  * verify never stops them: they never use the account session.
@@ -34,7 +35,8 @@ final class PublicReadOperations {
             new Entry("suggestSearchTerms", "GET", "/api/v1/reference/suggestions"),               // EP-034
             new Entry("getSupportContact", "GET", "/api/v1/reference/support-contact"),            // EP-035
             new Entry("listPublicSlots", "GET", "/api/v1/doctors/{slug}/slots"),                   // EP-102
-            new Entry("getPublicAvailability", "GET", "/api/v1/doctors/{slug}/availability"));     // EP-103
+            new Entry("getPublicAvailability", "GET", "/api/v1/doctors/{slug}/availability"),      // EP-103
+            new Entry("searchDoctors", "GET", "/api/v1/search/doctors"));                          // EP-100
 
     private record Compiled(String method, PathPattern pattern) {
     }
