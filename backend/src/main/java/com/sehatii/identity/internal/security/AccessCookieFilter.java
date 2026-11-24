@@ -40,16 +40,17 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *       logged-in user whose token expired stuck on the guest pages, above all EP-019 and EP-020, which anyone may
  *       call. No guest call needs the account session; the visitor-only ones (EP-017, EP-018, then EP-111) read it
  *       themselves through AccountSessions, where a live token is 403 and an expired one counts as no session.</li>
- *   <li>{@code /api/v1/reference/**} (S9-18), the public reference data of slice 2: no call there uses the account
- *       session, and contract 1.1 gives them no 401, so a token that expired while the page was open never stops a
- *       wilaya list or a suggestion.</li>
+ *   <li>the operations of {@link PublicReadOperations} (S9-24 B, which replaces S9-18 B's {@code /api/v1/reference/**}
+ *       prefix): the operations the code serves that have no 401 in contract 1.1, such as the reference lists and the
+ *       public slot lists. None uses the account session, so a token that expired while the page was open never
+ *       stops a wilaya list or a day strip. The list holds operations, not prefixes: {@code /api/v1/doctors/{slug}}
+ *       keeps its 401.</li>
  * </ul>
  */
 class AccessCookieFilter extends OncePerRequestFilter {
 
     private static final String AUTH_PREFIX = "/api/v1/auth/";
     private static final String GUEST_PREFIX = "/api/v1/guest/";
-    private static final String REFERENCE_PREFIX = "/api/v1/reference/";
 
     private final JwtDecoder decoder;
     private final PermissionCatalog permissions;
@@ -67,7 +68,7 @@ class AccessCookieFilter extends OncePerRequestFilter {
         Optional<String> token = SessionCookies.read(request, SessionCookies.ACCESS);
         String path = request.getRequestURI();
         if (token.isEmpty() || path.startsWith(AUTH_PREFIX) || path.startsWith(GUEST_PREFIX)
-                || path.startsWith(REFERENCE_PREFIX)) {
+                || PublicReadOperations.matches(request)) {
             chain.doFilter(request, response);
             return;
         }
