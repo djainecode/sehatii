@@ -28,6 +28,14 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     long countByDoctorId(long doctorId);
 
+    /** Whether the phone has an active guest appointment (BR-07: the statuses of appointment_guest_active_uq). */
+    @Query("""
+            select count(a) > 0 from Appointment a
+            where a.guestPhone = :phone and a.status in :active
+            """)
+    boolean existsActiveGuest(@Param("phone") String phoneE164,
+            @Param("active") Collection<AppointmentStatus> active);
+
     /** The appointment that holds this idempotency key (CV-12; unique, appointment_idempotency_uq). */
     Optional<Appointment> findByIdempotencyKey(UUID idempotencyKey);
 }

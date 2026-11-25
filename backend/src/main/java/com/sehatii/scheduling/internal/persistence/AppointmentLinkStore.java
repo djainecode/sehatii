@@ -2,6 +2,7 @@ package com.sehatii.scheduling.internal.persistence;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,6 +36,14 @@ public class AppointmentLinkStore {
                         rs.getLong("appointment_id"), rs.getString("origin"), rs.getLong("patient_profile_id")),
                 (Object) tokenHash);
         return found.stream().findFirst();
+    }
+
+    /** A new MANAGE link for the appointment (no expiry, S5-24), stored as its token's hash; its id. */
+    public long insertManage(long appointmentId, byte[] tokenHash, Instant now) {
+        OffsetDateTime at = OffsetDateTime.ofInstant(now, ZoneOffset.UTC);
+        return jdbc.queryForObject("insert into scheduling.appointment_link (appointment_id, kind, token_hash,"
+                + " created_at, updated_at) values (?, 'MANAGE', ?, ?, ?) returning id", Long.class, appointmentId,
+                tokenHash, at, at);
     }
 
     private static Instant instant(OffsetDateTime value) {

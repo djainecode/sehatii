@@ -2,6 +2,11 @@ package com.sehatii.scheduling.internal.application;
 
 import com.sehatii.directory.PlatformSettings;
 import com.sehatii.identity.AccountDirectory;
+import com.sehatii.identity.GuestDetails;
+import com.sehatii.identity.GuestSession;
+import com.sehatii.identity.GuestSessions;
+import com.sehatii.identity.OtpService;
+import com.sehatii.identity.PatientProfileView;
 import com.sehatii.identity.PatientProfiles;
 import com.sehatii.practitioner.PracticeQuery;
 import com.sehatii.practitioner.PracticeQuery.DoctorFacts;
@@ -9,9 +14,12 @@ import com.sehatii.practitioner.PracticeQuery.OfferingFacts;
 import com.sehatii.practitioner.PracticeQuery.TypeFacts;
 import com.sehatii.scheduling.AppointmentBooked;
 import com.sehatii.scheduling.internal.domain.Appointment;
+import com.sehatii.scheduling.internal.domain.AppointmentStatus;
+import com.sehatii.scheduling.internal.domain.LinkTokens;
 import com.sehatii.scheduling.internal.domain.OfferingType;
 import com.sehatii.scheduling.internal.domain.SlotGrid;
 import com.sehatii.scheduling.internal.domain.StatusChange;
+import com.sehatii.scheduling.internal.persistence.AppointmentLinkStore;
 import com.sehatii.scheduling.internal.persistence.AppointmentRepository;
 import com.sehatii.scheduling.internal.persistence.DoctorSnapshotStore;
 import com.sehatii.scheduling.internal.persistence.OccupyingAppointments;
@@ -22,6 +30,7 @@ import com.sehatii.shared.ConstraintCodes;
 import com.sehatii.shared.ErrorCode;
 import com.sehatii.shared.InvalidFieldsException;
 import com.sehatii.shared.Problem;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -29,6 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -58,6 +68,9 @@ import org.springframework.transaction.annotation.Transactional;
  * from the constraint's name through {@link ConstraintCodes}: the constraint is the guarantee (log 6.4, T-2104). Two
  * bookings with one key for two doctors take two locks; the second meets {@code appointment_idempotency_uq} and
  * answers IDEMPOTENCY_KEY_REUSED the same way.
+ *
+ * <p>Slice 7's D2 adds the guest's path, {@link #bookAsGuest} (SQ-02; migrations notes 1.3, section 4), on the same
+ * lock, reads and rules.
  */
 @Service
 public class BookingService {
@@ -65,29 +78,42 @@ public class BookingService {
     /** The advisory lock's first key: the booking lock's class (SQ-01, the spike's concurrency-lock scripts). */
     static final int BOOKING_LOCK_CLASS = 1;
 
+    /** CV-12 for a guest: a replay is accepted within the proof's lifetime after the booking (CN4-04). */
+    static final Duration GUEST_REPLAY_WINDOW = Duration.ofMinutes(10);
+
+    /** Contract 1.1, {@code patientAddress}. */
+    static final int MAX_ADDRESS = 200;
+
     private final AppointmentRepository appointments;
     private final OccupyingAppointments occupying;
     private final DoctorSnapshotStore snapshots;
     private final StatusHistoryStore history;
+    private final AppointmentLinkStore links;
     private final PracticeQuery practice;
     private final PlatformSettings settings;
     private final AccountDirectory accounts;
     private final PatientProfiles profiles;
+    private final OtpService otp;
+    private final GuestSessions guestSessions;
     private final ApplicationEventPublisher events;
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
     BookingService(AppointmentRepository appointments, OccupyingAppointments occupying, DoctorSnapshotStore snapshots,
-            StatusHistoryStore history, PracticeQuery practice, PlatformSettings settings, AccountDirectory accounts,
-            PatientProfiles profiles, ApplicationEventPublisher events, JdbcTemplate jdbc, Clock clock) {
+            StatusHistoryStore history, AppointmentLinkStore links, PracticeQuery practice, PlatformSettings settings,
+            AccountDirectory accounts, PatientProfiles profiles, OtpService otp, GuestSessions guestSessions,
+            ApplicationEventPublisher events, JdbcTemplate jdbc, Clock clock) {
         this.appointments = appointments;
         this.occupying = occupying;
         this.snapshots = snapshots;
         this.history = history;
+        this.links = links;
         this.practice = practice;
         this.settings = settings;
         this.accounts = accounts;
         this.profiles = profiles;
+        this.otp = otp;
+        this.guestSessions = guestSessions;
         this.events = events;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -103,10 +129,7 @@ public class BookingService {
     public Booked bookAsPatient(long accountId, PatientBooking request) {
         // 1. The offering's doctor, then the lock (rule L-1). JpaTransactionManager hands JdbcTemplate the
         //    transaction's own connection, so the lock and the JPA statements run in one transaction, until commit.
-        long doctorId = practice.offering(request.offeringId()).map(OfferingFacts::doctorId)
-                .orElseThrow(() -> notBookable("NOT_LIVE", "no such offering"));
-        jdbc.query("select pg_advisory_xact_lock(?, ?)", (ResultSetExtractor<Void>) rs -> null, BOOKING_LOCK_CLASS,
-                Math.toIntExact(doctorId));
+        long doctorId = lockDoctorOf(request.offeringId());
 
         // 2. The idempotency key (CV-12)
         Optional<Appointment> earlier = appointments.findByIdempotencyKey(request.idempotencyKey());
@@ -135,8 +158,7 @@ public class BookingService {
         // 6. The insert, the history row and EV-13
         long profileId = profiles.ownProfileOf(accountId)
                 .orElseThrow(() -> new IllegalStateException("account " + accountId + " has no OWN profile"));
-        Integer price = "SHOWN".equals(b.doctor().priceVisibility())
-                ? (type != null && type.price() != null ? type.price() : b.offering().price()) : null;
+        Integer price = price(b, type);
         Appointment candidate = Appointment.bookedOnline(doctorId, request.offeringId(),
                 OfferingType.valueOf(b.offering().type()), type == null ? null : type.typeId(),
                 type == null ? null : type.name(), price, request.startAt(), duration,
@@ -148,15 +170,167 @@ public class BookingService {
         return new Booked(id, false);
     }
 
-    /** The doctor and the offering as read after the lock, once they're known to be bookable. */
-    record Bookable(DoctorFacts doctor, OfferingFacts offering) {
+    /**
+     * What EP-111 answers from (contract 1.1, {@code GuestBookingResult}): the appointment, whether this call was a
+     * replay (200), the manage token minted by this call (a fresh one on a replay: the first is stored hashed and can't
+     * be rebuilt, log 15.4), the email the guest profile holds (for {@code maskedEmail} and the channels), and IF-05's
+     * session for the appointment, 30 minutes from now.
+     */
+    public record GuestBooked(long appointmentId, long doctorId, boolean replay, String manageToken, String email,
+            GuestSession session) {
+    }
+
+    /**
+     * EP-111: a guest books with the OTP proof (SQ-02; CV-11; CV-12; migrations notes 1.3, section 4), in one
+     * transaction:
+     * <ol>
+     *   <li>the body's own fields (400, every problem at once), before the lock: the controller has already taken
+     *       the rate limits (permissions 1.8: limits before validation);</li>
+     *   <li>the doctor's lock, as {@link #bookAsPatient};</li>
+     *   <li>the key: a guest's booking with the same normalized phone, offering, type and start, made less than the
+     *       proof's 10 minutes ago, is replayed: a new manage token for it, 200. Any other holder: 409
+     *       IDEMPOTENCY_KEY_REUSED. The proof isn't looked at: the first booking consumed it;</li>
+     *   <li>a new key: IF-04's proof check (400 OTP_PROOF_INVALID); the reads and rules of {@link #bookAsPatient},
+     *       plus the minimum level (403 MINIMUM_LEVEL_NOT_MET when it's REGISTERED, FR-BKG-08); BR-07 (409
+     *       GUEST_ACTIVE_APPOINTMENT_EXISTS, checked first, then guaranteed by {@code appointment_guest_active_uq});
+     *       IF-03's guest profile; the insert and its history row (actor GUEST); IF-04's consumption (one row, else
+     *       OTP_PROOF_INVALID); the manage link; IF-05's session; EV-13. That's SQ-02's order in sequences 1.1.</li>
+     * </ol>
+     * Identity's calls join this transaction (sequences 1.1, SQ-02), so a refused booking leaves no profile and the
+     * proof unconsumed (CV-11). The session is a signed token that nothing stores; a replay gets a new one too, since a
+     * retry means the first answer and its cookie were lost.
+     */
+    @Transactional
+    public GuestBooked bookAsGuest(GuestBooking request) {
+        GuestDetails details = checkGuestFields(request);
+        String phone = details.phoneE164();
+
+        long doctorId = lockDoctorOf(request.offeringId());
+        Instant now = clock.now();
+
+        Optional<Appointment> earlier = appointments.findByIdempotencyKey(request.idempotencyKey());
+        if (earlier.isPresent()) {
+            Appointment a = earlier.get();
+            if (a.sameGuestBooking(phone, request.offeringId(), request.consultationTypeId(), request.startAt(), now,
+                    GUEST_REPLAY_WINDOW)) {
+                String email = profiles.profiles(List.of(a.getPatientProfileId())).stream().findFirst()
+                        .map(PatientProfileView::email).orElse(null);
+                return new GuestBooked(a.getId(), a.getDoctorId(), true, mintManageLink(a.getId(), now), email,
+                        session(a.getId(), now));
+            }
+            throw CodedException.of(ErrorCode.IDEMPOTENCY_KEY_REUSED, "the key belongs to another booking");
+        }
+
+        otp.checkProof(request.otpProof(), phone);
+
+        Bookable b = bookable(doctorId, request.offeringId());
+        if ("REGISTERED".equals(b.minimumLevel())) {
+            throw CodedException.of(ErrorCode.MINIMUM_LEVEL_NOT_MET, "the doctor takes bookings from accounts only",
+                    Map.of("requiredLevel", "REGISTERED"));
+        }
+        TypeFacts type = typeAndAddress(doctorId, b.offering(), request.consultationTypeId(),
+                request.patientAddress());
+        int duration = type != null ? type.durationMinutes() : b.offering().slotLengthMinutes();
+        checkStart(doctorId, b, duration, request.startAt(), now);
+        if (appointments.existsActiveGuest(phone, AppointmentStatus.GUEST_ACTIVE)) {
+            throw CodedException.of(ErrorCode.GUEST_ACTIVE_APPOINTMENT_EXISTS,
+                    "this phone already has an active guest appointment");
+        }
+
+        Instant at = now.truncatedTo(ChronoUnit.SECONDS);
+        long profileId = profiles.createGuestProfile(details);
+        Appointment candidate = Appointment.bookedByGuest(doctorId, request.offeringId(),
+                OfferingType.valueOf(b.offering().type()), type == null ? null : type.typeId(),
+                type == null ? null : type.name(), price(b, type), request.startAt(), duration,
+                OfferingType.HOME.name().equals(b.offering().type()) ? request.patientAddress().strip() : null,
+                profileId, phone, request.idempotencyKey(), at);
+        long id = insert(candidate);
+        history.append(StatusChange.bookedByGuest(id, now));
+        otp.consumeProof(request.otpProof(), id);
+        String token = mintManageLink(id, at);
+        GuestSession session = session(id, now);
+        events.publishEvent(new AppointmentBooked(id, doctorId, AppointmentBooked.ONLINE, null));
+        return new GuestBooked(id, doctorId, false, token, details.email(), session);
+    }
+
+    /**
+     * EP-111's own fields, as contract 1.1's {@code GuestBookingRequest} has them, and the guest's details through
+     * identity's rules ({@link GuestDetails}). A proof that's present but not a token's shape is left to IF-04's
+     * check, which answers OTP_PROOF_INVALID like any other unusable proof.
+     */
+    static GuestDetails checkGuestFields(GuestBooking request) {
+        List<Problem.FieldProblem> problems = new ArrayList<>();
+        if (request.offeringId() == null) {
+            problems.add(InvalidFieldsException.field("offeringId", ErrorCode.REQUIRED));
+        } else if (request.offeringId() < 1) {
+            problems.add(InvalidFieldsException.field("offeringId", ErrorCode.OUT_OF_RANGE));
+        }
+        if (request.consultationTypeId() != null && request.consultationTypeId() < 1) {
+            problems.add(InvalidFieldsException.field("consultationTypeId", ErrorCode.OUT_OF_RANGE));
+        }
+        if (request.startAt() == null) {
+            problems.add(InvalidFieldsException.field("startAt", ErrorCode.REQUIRED));
+        }
+        if (request.patientAddress() != null && request.patientAddress().isEmpty()) {
+            problems.add(InvalidFieldsException.field("patientAddress", ErrorCode.TOO_SHORT, Map.of("min", 1)));
+        } else if (request.patientAddress() != null && request.patientAddress().length() > MAX_ADDRESS) {
+            problems.add(InvalidFieldsException.field("patientAddress", ErrorCode.TOO_LONG,
+                    Map.of("max", MAX_ADDRESS, "unit", "CHARACTERS")));
+        }
+        if (request.idempotencyKey() == null) {
+            problems.add(InvalidFieldsException.field("idempotencyKey", ErrorCode.REQUIRED));
+        }
+        GuestDetails.Checked checked = GuestDetails.check(request.firstName(), request.familyName(), request.phone(),
+                request.email(), request.language());
+        problems.addAll(checked.problems());
+        if (request.otpProof() == null || request.otpProof().isBlank()) {
+            problems.add(InvalidFieldsException.field("otpProof", ErrorCode.REQUIRED));
+        }
+        if (!problems.isEmpty()) {
+            throw new InvalidFieldsException(problems);
+        }
+        return checked.details();
+    }
+
+    /** The offering's doctor, read before the lock (an offering never changes doctors), then the lock (rule L-1). */
+    private long lockDoctorOf(long offeringId) {
+        // JpaTransactionManager hands JdbcTemplate the transaction's own connection, so the lock and the JPA
+        // statements run in one transaction, until commit.
+        long doctorId = practice.offering(offeringId).map(OfferingFacts::doctorId)
+                .orElseThrow(() -> notBookable("NOT_LIVE", "no such offering"));
+        jdbc.query("select pg_advisory_xact_lock(?, ?)", (ResultSetExtractor<Void>) rs -> null, BOOKING_LOCK_CLASS,
+                Math.toIntExact(doctorId));
+        return doctorId;
+    }
+
+    /** IF-05: a session for the appointment, 30 minutes from now in whole seconds, as the token's exp carries it. */
+    private GuestSession session(long appointmentId, Instant now) {
+        return guestSessions.issue(Set.of(appointmentId),
+                now.truncatedTo(ChronoUnit.SECONDS).plus(GuestSessions.LIFETIME));
+    }
+
+    /** A new MANAGE link for the appointment (S5-24: no expiry): the token, shown once; its hash, stored. */
+    private String mintManageLink(long appointmentId, Instant now) {
+        String token = LinkTokens.newToken();
+        links.insertManage(appointmentId, LinkTokens.hashOf(token), now.truncatedTo(ChronoUnit.SECONDS));
+        return token;
+    }
+
+    /** BR-14: the price is kept only when the doctor shows prices; the type's, else the offering's. */
+    private static Integer price(Bookable b, TypeFacts type) {
+        return "SHOWN".equals(b.doctor().priceVisibility())
+                ? (type != null && type.price() != null ? type.price() : b.offering().price()) : null;
+    }
+
+    /** The doctor and the offering as read after the lock, once they're known to be bookable; the snapshot's level. */
+    record Bookable(DoctorFacts doctor, OfferingFacts offering, String minimumLevel) {
     }
 
     /**
      * DOCTOR_NOT_BOOKABLE's reasons (error codes 1.7): no snapshot row yet (EV-09 never reached scheduling), an
      * inactive profile or offering: NOT_LIVE; the snapshot's suspended flag: SUSPENDED; an in-person offering of a
      * phone-only doctor: PHONE_ONLY. The minimum level never refuses a patient with an account in v1 (FR-BKG-08:
-     * REGISTERED and GUEST both admit one; VERIFIED is ST6).
+     * REGISTERED and GUEST both admit one; VERIFIED is ST6); a REGISTERED level refuses a guest ({@link #bookAsGuest}).
      */
     Bookable bookable(long doctorId, long offeringId) {
         DoctorSnapshotStore.Snapshot snapshot = snapshots.find(doctorId)
@@ -172,7 +346,7 @@ public class BookingService {
         if (inPerson && "PHONE_ONLY".equals(doctor.bookingMode())) {
             throw notBookable("PHONE_ONLY", "the doctor books by phone only");
         }
-        return new Bookable(doctor, offering);
+        return new Bookable(doctor, offering, snapshot.minimumLevel());
     }
 
     /**
@@ -244,6 +418,10 @@ public class BookingService {
             }
             if (code.filter(ErrorCode.IDEMPOTENCY_KEY_REUSED::equals).isPresent()) {
                 throw CodedException.of(ErrorCode.IDEMPOTENCY_KEY_REUSED, "refused by appointment_idempotency_uq");
+            }
+            if (code.filter(ErrorCode.GUEST_ACTIVE_APPOINTMENT_EXISTS::equals).isPresent()) {
+                throw CodedException.of(ErrorCode.GUEST_ACTIVE_APPOINTMENT_EXISTS,
+                        "refused by appointment_guest_active_uq");
             }
             throw e;
         }

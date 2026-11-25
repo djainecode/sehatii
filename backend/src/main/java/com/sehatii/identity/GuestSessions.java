@@ -1,5 +1,6 @@
 package com.sehatii.identity;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
@@ -12,6 +13,9 @@ import java.util.Set;
  * {@code /guest/appointments/**} call from slice 6.
  */
 public interface GuestSessions {
+
+    /** S-3, log 4.6: a guest session lives 30 minutes from the code or the booking, with no refresh. */
+    Duration LIFETIME = Duration.ofMinutes(30);
 
     /** A signed guest session for these appointments, expiring at {@code expiresAt}. */
     GuestSession issue(Set<Long> appointmentIds, Instant expiresAt);

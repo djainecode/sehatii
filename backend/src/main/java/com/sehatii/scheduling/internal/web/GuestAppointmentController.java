@@ -1,0 +1,106 @@
+package com.sehatii.scheduling.internal.web;
+
+import com.sehatii.identity.GuestDetails;
+import com.sehatii.identity.GuestRequests;
+import com.sehatii.identity.GuestSession;
+import com.sehatii.identity.GuestSessions;
+import com.sehatii.scheduling.internal.application.AppointmentView;
+import com.sehatii.scheduling.internal.application.AppointmentViews;
+import com.sehatii.scheduling.internal.application.BookingService;
+import com.sehatii.scheduling.internal.application.GuestBooking;
+import com.sehatii.shared.RateLimit;
+import com.sehatii.shared.RateLimiter;
+import com.sehatii.shared.RequestLanguage;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The guest's booking (contract 1.1, tag Guest): slice 7's D2, EP-111 (GST-01, SQ-02, AP-01). Permissions 1.8: no
+ * account session (a live one is 403 FORBIDDEN, as on EP-017), CSRF as on every POST, then the limits (3 an hour per
+ * phone, 10 per IP) before any field is read, then the engine. The guest's cancel and reschedule come with slice 8.
+ */
+@RestController
+class GuestAppointmentController {
+
+    /**
+     * EP-111's body (contract 1.1, {@code GuestBookingRequest}). No Bean Validation: the limits come before the fields
+     * (permissions 1.8), so the engine checks them, as EP-006's registration does.
+     */
+    record GuestBookingRequest(Long offeringId, Long consultationTypeId, Instant startAt, String patientAddress,
+            UUID idempotencyKey, String firstName, String familyName, String phone, String email, String otpProof) {
+    }
+
+    /** EP-111's answer (contract 1.1, {@code GuestBookingResult}). */
+    record GuestBookingResult(AppointmentView appointment, List<String> channelsUsed, String manageUrl,
+            String maskedEmail, Instant sessionExpiresAt) {
+    }
+
+    private final BookingService booking;
+    private final AppointmentViews views;
+    private final GuestRequests guestRequests;
+    private final RateLimiter limiter;
+    private final String linksBaseUrl;
+
+    GuestAppointmentController(BookingService booking, AppointmentViews views, GuestRequests guestRequests,
+            RateLimiter limiter, @Value("${sehatii.links.base-url}") String linksBaseUrl) {
+        this.booking = booking;
+        this.views = views;
+        this.guestRequests = guestRequests;
+        this.limiter = limiter;
+        this.linksBaseUrl = linksBaseUrl;
+    }
+
+    /**
+     * EP-111. 201 for a new booking; 200 for a retry with the same key and phone within 10 minutes (CV-12), with the
+     * same appointment and a fresh manage link. Both set {@code SEHATII_GS} to the engine's session for the
+     * appointment, 30 minutes from now (S-3; a retry means the first answer and its cookie were lost). The view is
+     * built after the booking commits.
+     */
+    @PostMapping("/api/v1/guest/appointments")
+    @ApiResponse(responseCode = "201", description = "Booked", content = @Content(mediaType = "application/json",
+            schema = @Schema(implementation = GuestBookingResult.class)))
+    @ApiResponse(responseCode = "200", description = "A retry of an earlier success (CV-12)",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = GuestBookingResult.class)))
+    ResponseEntity<GuestBookingResult> bookAsGuest(@RequestBody GuestBookingRequest body,
+            HttpServletRequest request, HttpServletResponse response) {
+        guestRequests.refuseAccountSession(request);
+        limiter.consume(RateLimit.GUEST_BOOKING_PER_IP, request.getRemoteAddr());
+        GuestDetails.normalizePhone(body.phone())
+                .ifPresent(phone -> limiter.consume(RateLimit.GUEST_BOOKING_PER_PHONE, phone));
+
+        String language = RequestLanguage.of(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+        BookingService.GuestBooked booked = booking.bookAsGuest(new GuestBooking(body.offeringId(),
+                body.consultationTypeId(), body.startAt(), body.patientAddress(), body.idempotencyKey(),
+                body.firstName(), body.familyName(), body.phone(), body.email(), body.otpProof(), language));
+
+        // whole seconds, as the token's exp and EP-020's answer carry them
+        GuestSession session = booked.session();
+        guestRequests.setSession(request, response, session, GuestSessions.LIFETIME);
+
+        AppointmentView view = views.forPatient(booked.appointmentId(), language);
+        List<String> channels = views.channelsForGuest(booked.doctorId(), booked.email() != null);
+        return ResponseEntity.status(booked.replay() ? HttpStatus.OK : HttpStatus.CREATED)
+                .body(new GuestBookingResult(view, channels, manageUrl(linksBaseUrl, booked.manageToken()),
+                        GuestDetails.maskEmail(booked.email()), session.expiresAt()));
+    }
+
+    /** CV-15: {@code <base>/m#t=<token>}; the token after the fragment mark never reaches a server log. */
+    static String manageUrl(String baseUrl, String token) {
+        String base = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        return base + "/m#t=" + token;
+    }
+}
