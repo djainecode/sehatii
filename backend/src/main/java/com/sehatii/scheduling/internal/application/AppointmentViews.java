@@ -123,6 +123,25 @@ public class AppointmentViews {
         return channels;
     }
 
+    /**
+     * BR-22 for a guest's booking, as S9-32 B reads it: no IN_APP (a guest has no account); EMAIL when an email was
+     * given and the doctor allows it; SMS when the doctor allows it and appointment SMS is switched on. In the order
+     * EMAIL, SMS; empty is SHR-04's "no other message" warning (FR-NTF-12).
+     */
+    @Transactional(readOnly = true)
+    public List<String> channelsForGuest(long doctorId, boolean hasEmail) {
+        DoctorFacts doctor = practice.doctor(doctorId)
+                .orElseThrow(() -> new IllegalStateException("no doctor " + doctorId));
+        List<String> channels = new ArrayList<>();
+        if (hasEmail && doctor.allowedEmail()) {
+            channels.add("EMAIL");
+        }
+        if (appointmentSms.enabled() && doctor.allowedSms()) {
+            channels.add("SMS");
+        }
+        return channels;
+    }
+
     /** The doctor of an appointment. */
     @Transactional(readOnly = true)
     public long doctorOf(long appointmentId) {

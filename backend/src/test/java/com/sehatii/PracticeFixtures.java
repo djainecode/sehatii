@@ -17,8 +17,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * D1, the doctor's {@code scheduling.doctor_snapshot} row, written here as EV-09's consumer would write it (unless
  * {@link Builder#noSnapshot}), the minimum level, SMS allowed, and patients with an OWN profile. {@link #index}
  * puts a doctor in search's read model through its real code ({@link SearchReadModel#refresh}), as an event would.
- * {@link #deleteCreated} removes the doctors with their appointments (and their history rows), snapshot and search
- * rows; the accounts (with the patients' OWN profiles) go with
+ * {@link #deleteCreated} removes the doctors with their appointments (and their history rows, manage links and
+ * guests' profiles), snapshot and search rows; the accounts (with the patients' OWN profiles) go with
  * {@link WebTestSupport.Accounts#deleteCreated}. Tests may write across schemas; the application may not.
  *
  * <p>Fake data only (test plan 1.1, section 6). Every doctor gets the platform defaults of V010 unless a test sets
@@ -309,6 +309,8 @@ public final class PracticeFixtures {
     /** Deletes the doctors this fixture created, their appointments, history, snapshot and search rows first. */
     public void deleteCreated() {
         for (Long id : appointments) {
+            jdbc.update("delete from scheduling.appointment_link where appointment_id = ?", id);
+            jdbc.update("delete from scheduling.appointment_status_history where appointment_id = ?", id);
             jdbc.update("delete from scheduling.appointment where id = ?", id);
         }
         appointments.clear();
@@ -319,6 +321,10 @@ public final class PracticeFixtures {
         for (Doctor d : created) {
             jdbc.update("delete from scheduling.appointment_status_history where appointment_id in (select id from"
                     + " scheduling.appointment where doctor_id = ?)", d.doctorId());
+            jdbc.update("delete from scheduling.appointment_link where appointment_id in (select id from"
+                    + " scheduling.appointment where doctor_id = ?)", d.doctorId());
+            jdbc.update("delete from identity.patient_profile where kind = 'GUEST' and id in (select patient_profile_id"
+                    + " from scheduling.appointment where doctor_id = ? and origin = 'GUEST')", d.doctorId());
             jdbc.update("delete from scheduling.appointment where doctor_id = ?", d.doctorId());
             jdbc.update("delete from scheduling.doctor_snapshot where doctor_id = ?", d.doctorId());
             jdbc.update("delete from search.doctor_entry where doctor_id = ? or slug = ?", d.doctorId(), d.slug());

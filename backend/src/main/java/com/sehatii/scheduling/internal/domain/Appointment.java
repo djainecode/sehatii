@@ -196,6 +196,56 @@ public class Appointment {
         return a;
     }
 
+    /**
+     * AP-01 for a guest (FR-GST-01; DR-06): origin GUEST, the normalized phone in {@code guest_phone} (BR-07's index
+     * reads it), no account, straight to CONFIRMED. Otherwise as {@link #bookedOnline}.
+     */
+    public static Appointment bookedByGuest(long doctorId, long offeringId, OfferingType offeringType, Long typeId,
+            String typeName, Integer bookedPrice, Instant startAt, int durationMinutes, String address,
+            long patientProfileId, String guestPhone, UUID idempotencyKey, Instant now) {
+        if ((offeringType == OfferingType.HOME) != (address != null)) {
+            throw new IllegalArgumentException("an address goes with a HOME appointment, and only with one");
+        }
+        if ((typeId == null) != (typeName == null)) {
+            throw new IllegalArgumentException("a type's id and name go together");
+        }
+        if (guestPhone == null) {
+            throw new IllegalArgumentException("a guest booking has the guest's phone (appointment_origin_patient_ck)");
+        }
+        Appointment a = new Appointment();
+        a.doctorId = doctorId;
+        a.offeringId = offeringId;
+        a.offeringType = offeringType;
+        a.consultationTypeId = typeId;
+        a.consultationTypeName = typeName;
+        a.bookedPrice = bookedPrice;
+        a.durationMinutes = (short) durationMinutes;
+        a.startAt = startAt;
+        a.endAt = startAt.plus(Duration.ofMinutes(durationMinutes));
+        a.status = AppointmentStatus.CONFIRMED;
+        a.origin = Origin.GUEST;
+        a.patientProfileId = patientProfileId;
+        a.guestPhone = guestPhone;
+        a.patientAddress = address;
+        a.idempotencyKey = idempotencyKey;
+        a.confirmedAt = now;
+        a.createdAt = now;
+        a.updatedAt = now;
+        return a;
+    }
+
+    /**
+     * Whether a guest's retry with this appointment's key asks for the same booking (CV-12; migrations notes 1.3,
+     * section 4, step 3): a guest's, with the same normalized phone, offering, type and start, booked less than
+     * {@code window} before {@code now} (the proof's lifetime, CN4-04).
+     */
+    public boolean sameGuestBooking(String phoneE164, long offeringId, Long typeId, Instant startAt, Instant now,
+            Duration window) {
+        return origin == Origin.GUEST && Objects.equals(guestPhone, phoneE164) && this.offeringId == offeringId
+                && Objects.equals(consultationTypeId, typeId) && this.startAt.equals(startAt)
+                && createdAt != null && createdAt.isAfter(now.minus(window));
+    }
+
     /** Whether a retry with this appointment's key asks for the same booking (CV-12): the same caller and content. */
     public boolean sameAccountBooking(long accountId, long offeringId, Long typeId, Instant startAt) {
         return origin == Origin.ACCOUNT && patientAccountId != null && patientAccountId == accountId

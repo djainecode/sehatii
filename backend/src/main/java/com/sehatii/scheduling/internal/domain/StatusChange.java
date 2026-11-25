@@ -15,4 +15,10 @@ public record StatusChange(long appointmentId, AppointmentStatus from, Appointme
         return new StatusChange(appointmentId, null, AppointmentStatus.CONFIRMED, "PATIENT", accountId, null, null,
                 false, null, at);
     }
+
+    /** AP-01's row for a guest: no account (history_actor_account_ck allows none for GUEST). */
+    public static StatusChange bookedByGuest(long appointmentId, Instant at) {
+        return new StatusChange(appointmentId, null, AppointmentStatus.CONFIRMED, "GUEST", null, null, null, false,
+                null, at);
+    }
 }

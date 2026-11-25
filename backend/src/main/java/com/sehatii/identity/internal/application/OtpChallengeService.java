@@ -4,10 +4,13 @@ import com.sehatii.identity.OtpChallengeStarted;
 import com.sehatii.identity.OtpService;
 import com.sehatii.identity.internal.domain.Challenge;
 import com.sehatii.identity.internal.domain.OtpLimits;
+import com.sehatii.identity.internal.domain.OpaqueTokens;
 import com.sehatii.identity.internal.domain.OtpPurpose;
 import com.sehatii.identity.internal.domain.Phones;
 import com.sehatii.identity.internal.persistence.OtpChallengeStore;
+import com.sehatii.identity.internal.persistence.OtpProofStore;
 import com.sehatii.shared.Clock;
+import com.sehatii.shared.CodedException;
 import com.sehatii.shared.ErrorCode;
 import com.sehatii.shared.RetryLaterException;
 import com.sehatii.shared.SmsGateway;
@@ -37,15 +40,36 @@ public class OtpChallengeService implements OtpService {
     }
 
     private final OtpChallengeStore store;
+    private final OtpProofStore proofs;
     private final OtpCodes codes;
     private final SmsGateway sms;
     private final Clock clock;
 
-    OtpChallengeService(OtpChallengeStore store, OtpCodes codes, SmsGateway sms, Clock clock) {
+    OtpChallengeService(OtpChallengeStore store, OtpProofStore proofs, OtpCodes codes, SmsGateway sms, Clock clock) {
         this.store = store;
+        this.proofs = proofs;
         this.codes = codes;
         this.sms = sms;
         this.clock = clock;
+    }
+
+    /** IF-04 for EP-111 (CV-11): the check, inside the booking's transaction; nothing changes. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void checkProof(String otpProof, String phoneE164) {
+        if (!proofs.isUsable(OpaqueTokens.hashOf(otpProof), phoneE164, clock.now())) {
+            throw CodedException.of(ErrorCode.OTP_PROOF_INVALID, "Proof missing, expired, used or for another phone");
+        }
+    }
+
+    /** IF-04 for EP-111 (CV-11): the consumption, one row or OTP_PROOF_INVALID. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void consumeProof(String otpProof, long appointmentId) {
+        Instant now = clock.now().truncatedTo(ChronoUnit.SECONDS);
+        if (proofs.consume(OpaqueTokens.hashOf(otpProof), appointmentId, now) != 1) {
+            throw CodedException.of(ErrorCode.OTP_PROOF_INVALID, "Proof missing, expired, used or for another phone");
+        }
     }
 
     /**

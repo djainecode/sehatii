@@ -15,4 +15,7 @@ public enum AppointmentStatus {
     /** The occupying states: exactly the WHERE of the exclusion constraint {@code appointment_no_overlap_ex}. */
     public static final Set<AppointmentStatus> OCCUPYING =
             EnumSet.of(REQUESTED, HELD, CONFIRMED, CHECKED_IN, COMPLETED, NO_SHOW);
+
+    /** A guest's active states: exactly the WHERE of BR-07's {@code appointment_guest_active_uq} (V005). */
+    public static final Set<AppointmentStatus> GUEST_ACTIVE = EnumSet.of(REQUESTED, HELD, CONFIRMED, CHECKED_IN);
 }
