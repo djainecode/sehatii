@@ -1,0 +1,78 @@
+{
+  "picker": {
+    "days": "Days",
+    "times": "Times",
+    "emptyDay": "No time on this day",
+    "nextAvailability": "Next availability: {{day}}",
+    "next": "Next: {{day}}",
+    "seeAll": "See all times",
+    "showFewer": "Show fewer",
+    "nothingInHorizon": "No free time online right now"
+  },
+  "page": {
+    "backToResults": "Back to results"
+  },
+  "profile": {
+    "about": "About",
+    "languages": "Languages",
+    "places": "Places",
+    "openInMaps": "Open in maps",
+    "phone": "Phone"
+  },
+  "panel": {
+    "title": "Book a visit",
+    "offerings": "Places",
+    "type": "Type of consultation",
+    "minutes": "{{count}} min",
+    "fee": "Fee",
+    "continue": "Continue",
+    "timeDropped": "The time you chose no longer fits. Please choose another.",
+    "forPatients": "Booking is for patients.",
+    "registeredOnlyTitle": "Registered patients only",
+    "registeredOnlyBody": "This doctor accepts bookings from registered patients. Log in or create an account to continue.",
+    "logIn": "Log in",
+    "register": "Create an account"
+  },
+  "guest": {
+    "title": "Your details",
+    "codeTitle": "Confirm your phone number",
+    "firstName": "First name",
+    "familyName": "Family name",
+    "phone": "Mobile phone",
+    "phoneHelp": "We send a code to this number.",
+    "email": "Email (optional)",
+    "emailHelp": "For a confirmation by email.",
+    "address": "Address for the visit",
+    "sendCode": "Send code",
+    "verifyAndBook": "Verify and book",
+    "haveAccount": "Have an account? Log in",
+    "changeTime": "Change time",
+    "activeExistsBody": "Manage it from your confirmation link, or log in."
+  },
+  "form": {
+    "addressRequired": "Enter the address for the visit"
+  },
+  "review": {
+    "title": "Review your booking",
+    "bookingFor": "Booking for",
+    "before": "Before you confirm",
+    "confirm": "Confirm booking",
+    "backToDoctor": "Back to the doctor page",
+    "searchAgain": "Search again"
+  },
+  "confirmed": {
+    "title": "Your appointment is booked",
+    "alreadyMade": "Your booking is already made. We just could not load the summary.",
+    "sentTo": "We sent a confirmation to",
+    "sentSms": "We sent a confirmation by text message to",
+    "noOtherMessage": "No other message will be sent. Keep the link below.",
+    "patientEmailed": "It is in your appointments, and we sent it by email.",
+    "patientInApp": "It is in your appointments.",
+    "manageLink": "Your link to manage this booking",
+    "keepLink": "Keep this link. It is the only way to manage your booking without an account.",
+    "openAppointment": "Open appointment",
+    "manage": "Manage booking",
+    "createAccount": "Create an account",
+    "backToSearch": "Back to search"
+  }
+}

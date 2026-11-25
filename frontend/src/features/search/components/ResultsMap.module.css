@@ -1,0 +1,36 @@
+.map {
+  height: 100%;
+  min-height: 240px;
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+  border: 1px solid var(--mantine-color-default-border);
+}
+
+.container {
+  height: 100%;
+  min-height: 240px;
+  width: 100%;
+}
+
+.pin {
+  background: transparent;
+  border: none;
+
+  & span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background-color: var(--mantine-primary-color-filled);
+    color: var(--mantine-color-white);
+    font-weight: 700;
+    border: 2px solid var(--mantine-color-white);
+    box-shadow: var(--mantine-shadow-sm);
+
+    &[data-active='true'] {
+      background-color: var(--mantine-color-orange-7);
+    }
+  }
+}

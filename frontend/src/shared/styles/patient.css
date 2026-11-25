@@ -1,0 +1,6 @@
+:root {
+  --touch-target: 2.75rem;
+  --phone-max: 45rem;
+  --narrow-column: 30rem;
+  --form-column: 35rem;
+}

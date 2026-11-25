@@ -1,0 +1,73 @@
+{
+  "summary": {
+    "title": "Résumé du rendez-vous",
+    "openInMaps": "Ouvrir dans les cartes",
+    "visitAddress": "Adresse de la visite",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min"
+  },
+  "policy": {
+    "cancel": "Annulez jusqu'à {{n}} heures avant la visite ; les annulations plus tardives sont marquées tardives.",
+    "rescheduleFree": "Vous pouvez reporter jusqu'au début de la visite ; un changement dans ces {{n}} heures est aussi marqué tardif.",
+    "rescheduleLocked": "Le report n'est pas disponible : annulez et réservez un nouveau créneau."
+  },
+  "list": {
+    "title": "Mes rendez-vous",
+    "doctor": "Médecin",
+    "place": "Lieu",
+    "when": "Date et heure",
+    "status": "Statut",
+    "emptyTitle": "Aucun rendez-vous à venir",
+    "emptyBody": "Réservez une visite et elle apparaîtra ici.",
+    "findDoctor": "Trouver un médecin",
+    "hint": "Les rendez-vous terminés et annulés quittent cette liste. Ouvrez-les depuis leur notification."
+  },
+  "detail": {
+    "title": "Rendez-vous",
+    "back": "Retour à mes rendez-vous",
+    "started": "Ce rendez-vous a commencé. Contactez le médecin.",
+    "completed": "Ce rendez-vous est conservé ici pour vos dossiers.",
+    "noShow": "Le médecin a marqué ce rendez-vous comme manqué.",
+    "youCancelled": "Vous avez annulé ce rendez-vous.",
+    "youMoved": "Vous l'avez déplacé au {{when}}",
+    "doctorCancelled": "Le médecin a annulé ce rendez-vous.",
+    "doctorMoved": "Le médecin l'a déplacé au {{when}}",
+    "reasonFromDoctor": "Motif du médecin",
+    "openNew": "Ouvrir le nouveau rendez-vous",
+    "useNewLink": "Utilisez le lien de votre nouveau message.",
+    "chooseAnother": "Choisir un autre créneau avec ce médecin"
+  },
+  "actions": {
+    "confirmAttendance": "Confirmer ma présence",
+    "reschedule": "Reporter",
+    "cancel": "Annuler le rendez-vous",
+    "call": "Appeler"
+  },
+  "cancelSheet": {
+    "title": "Annuler ce rendez-vous ?",
+    "late": "Vous êtes dans le délai d'annulation du médecin ({{n}} heures). Ce sera enregistré comme une annulation tardive.",
+    "keep": "Le garder",
+    "confirm": "Annuler le rendez-vous",
+    "anyway": "Annuler quand même"
+  },
+  "reschedule": {
+    "title": "Choisissez un nouveau créneau",
+    "back": "Retour au rendez-vous",
+    "pick": "Nouveau créneau",
+    "confirm": "Confirmer le déplacement",
+    "cancelInstead": "Annuler ce rendez-vous à la place",
+    "fromTo": "De → à"
+  },
+  "gate": {
+    "title": "Confirmez que c'est vous",
+    "continue": "Continuer",
+    "noLinkTitle": "Ouvrez de nouveau le lien de votre message",
+    "noLinkBody": "Nous n'avons pas trouvé votre lien.",
+    "invalidTitle": "Lien non valide",
+    "alreadySent": "Un code a déjà été envoyé. Saisissez-le ou attendez le compte à rebours.",
+    "sessionOverTitle": "Session terminée",
+    "enterAgain": "Saisir de nouveau le code",
+    "newLink": "Votre nouveau lien",
+    "iSaved": "Je l'ai enregistré"
+  }
+}

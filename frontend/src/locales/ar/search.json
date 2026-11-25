@@ -1,0 +1,77 @@
+{
+  "home": {
+    "title": "ابحث عن طبيب",
+    "subtitle": "ابحث حسب التخصص والمكان ثم احجز عبر الإنترنت."
+  },
+  "form": {
+    "visitType": "نوع الزيارة",
+    "inPerson": "حضوريًا",
+    "video": "فيديو",
+    "home": "زيارة منزلية",
+    "specialty": "التخصص أو الخدمة",
+    "specialtyPlaceholder": "مثال: طبيب أسنان",
+    "noMatch": "لا توجد نتيجة للنص المكتوب. جرّب تهجئة أخرى.",
+    "listFailed": "تعذّر تحميل قائمة.",
+    "retry": "إعادة المحاولة",
+    "wilaya": "الولاية",
+    "wilayaRequired": "ولايتك",
+    "wilayaPlaceholder": "أي ولاية",
+    "commune": "البلدية",
+    "communePlaceholder": "أي بلدية",
+    "when": "متى",
+    "anyDay": "أي يوم",
+    "today": "اليوم",
+    "thisWeek": "هذا الأسبوع",
+    "pickDate": "اختر تاريخًا",
+    "submit": "بحث",
+    "homeNeedsWilaya": "اختر ولايتك لنجد الأطباء الذين يأتون إليك",
+    "pickFromList": "اختر تخصصًا من القائمة",
+    "chooseSpecialty": "اختر تخصصًا أو خدمة",
+    "chooseWilaya": "اختر الولاية"
+  },
+  "results": {
+    "title": "الأطباء",
+    "titleFor": "الأطباء: {{term}}",
+    "changeSearch": "غيّر بحثك",
+    "refine": "تصفية وترتيب",
+    "emptyTitle": "لم يتم العثور على طبيب",
+    "emptyBody": "جرّب أحد هذه التغييرات.",
+    "tryVideoTitle": "جرّب الزيارات بالفيديو",
+    "tryVideoBody": "أطباء الفيديو يستقبلونك من أي مكان.",
+    "tryVideoAction": "جرّب الزيارات بالفيديو",
+    "anyPlace": "ابحث في كل الولايات",
+    "anyDay": "أي يوم",
+    "backToFirst": "الذهاب إلى الصفحة 1"
+  },
+  "refine": {
+    "sort": "ترتيب حسب",
+    "sortEarliest": "أقرب موعد",
+    "sortName": "الاسم",
+    "sortPrice": "السعر",
+    "language": "اللغة المتحدَّث بها",
+    "anyLanguage": "أي لغة",
+    "minPrice": "أدنى سعر",
+    "maxPrice": "أعلى سعر",
+    "priceRange": "لا يمكن أن يكون الأدنى أكبر من الأعلى",
+    "coverage": "اتفاقية الضمان الاجتماعي"
+  },
+  "card": {
+    "verified": "موثّق",
+    "videoAvailable": "الفيديو متاح",
+    "coverageAgreement": "اتفاقية الضمان الاجتماعي",
+    "call": "اتصل",
+    "onlineNotAvailable": "الحجز عبر الإنترنت غير متاح للزيارات الحضورية.",
+    "from": "ابتداءً من",
+    "next": "التالي",
+    "noFreeTime": "لا يوجد وقت متاح عبر الإنترنت حاليًا",
+    "seeAllTimes": "عرض كل الأوقات",
+    "viewProfile": "عرض الملف",
+    "offeringTabs": "الأماكن"
+  },
+  "map": {
+    "label": "خريطة النتائج",
+    "unavailable": "الخريطة غير متاحة",
+    "show": "عرض الخريطة",
+    "hide": "إخفاء الخريطة"
+  }
+}
