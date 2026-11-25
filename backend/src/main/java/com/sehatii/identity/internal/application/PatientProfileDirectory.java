@@ -4,12 +4,13 @@ import com.sehatii.identity.PatientProfileView;
 import com.sehatii.identity.PatientProfiles;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** IF-03's read (module map 1.2, section 3): patient profiles by id, in one query. */
+/** IF-03's reads (module map 1.2, section 3): patient profiles by id, in one query; an account's OWN profile. */
 @Service
 class PatientProfileDirectory implements PatientProfiles {
 
@@ -35,5 +36,12 @@ class PatientProfileDirectory implements PatientProfiles {
                             rs.getString("first_name"), rs.getString("family_name"), rs.getString("phone"),
                             rs.getString("email"), rs.getString("language"));
                 });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Long> ownProfileOf(long accountId) {
+        return jdbc.queryForList("select id from identity.patient_profile where account_id = ? and kind = 'OWN'"
+                + " order by id limit 1", Long.class, accountId).stream().findFirst();
     }
 }

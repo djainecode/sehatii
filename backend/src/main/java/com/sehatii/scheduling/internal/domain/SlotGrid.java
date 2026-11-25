@@ -66,6 +66,44 @@ public final class SlotGrid {
         return slots;
     }
 
+    /** What a booking's start is, against the grid (slice 7, D1; the order of the checks is the booking's). */
+    public enum StartCheck {
+        /** On the grid, after the lead time, and its cells are free: bookable. */
+        OFFERED,
+        /** Not a start of these windows for this duration on this slot length (SLOT_NOT_AVAILABLE). */
+        NOT_ON_GRID,
+        /** On the grid, but before now plus the lead time (LEAD_TIME_NOT_MET, BR-14). */
+        INSIDE_LEAD_TIME,
+        /** On the grid and after the lead time, but an occupying appointment overlaps it (SLOT_TAKEN). */
+        TAKEN
+    }
+
+    /**
+     * One requested start, checked against the same three steps as {@link #freeStarts}, in the booking's order: is
+     * it a start of the grid at all, then is it after the lead time, then are its cells free. A start the slot list
+     * offers is a start this accepts, and the reverse (T-1501 to T-1503 cover the steps).
+     */
+    public static StartCheck checkStart(List<Window> windows, int slotLengthMinutes, int durationMinutes,
+            List<Taken> taken, Instant earliestStart, ZoneId zone, Instant start) {
+        if (slotLengthMinutes <= 0 || durationMinutes <= 0) {
+            throw new IllegalArgumentException("slot length and duration must be positive");
+        }
+        for (Window w : windows) {
+            Instant windowEnd = w.date().atTime(w.end()).atZone(zone).toInstant();
+            Instant s = w.date().atTime(w.start()).atZone(zone).toInstant();
+            while (!s.plusSeconds(60L * durationMinutes).isAfter(windowEnd)) {
+                if (s.equals(start)) {
+                    if (s.isBefore(earliestStart)) {
+                        return StartCheck.INSIDE_LEAD_TIME;
+                    }
+                    return isFree(s, s.plusSeconds(60L * durationMinutes), taken) ? StartCheck.OFFERED : StartCheck.TAKEN;
+                }
+                s = s.plusSeconds(60L * slotLengthMinutes);
+            }
+        }
+        return StartCheck.NOT_ON_GRID;
+    }
+
     private static boolean isFree(Instant start, Instant end, List<Taken> taken) {
         for (Taken t : taken) {
             if (t.start().isBefore(end) && start.isBefore(t.end())) {

@@ -102,6 +102,35 @@ public class WebTestSupport {
         return new MutableDevTools();
     }
 
+    /**
+     * The EV-13 publications of the web tests (slice 7, D1: T-1001 and T-2114 check the booking publishes one). A plain
+     * listener, called inside the publishing transaction, so it adds no publication to Spring Modulith's registry.
+     * Tests read and clear it themselves.
+     */
+    @Bean
+    AppointmentBookedProbe appointmentBookedProbe() {
+        return new AppointmentBookedProbe();
+    }
+
+    public static class AppointmentBookedProbe {
+
+        private final List<com.sehatii.scheduling.AppointmentBooked> received =
+                new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        @org.springframework.context.event.EventListener
+        public void on(com.sehatii.scheduling.AppointmentBooked event) {
+            received.add(event);
+        }
+
+        public List<com.sehatii.scheduling.AppointmentBooked> received() {
+            return List.copyOf(received);
+        }
+
+        public void reset() {
+            received.clear();
+        }
+    }
+
     /** T-2103's listener, here since D4 so T-2103 shares this context and its movable clock (JB-09). */
     @Bean
     FlakyListener flakyListener() {
@@ -638,9 +667,9 @@ public class WebTestSupport {
         String overlap(@RequestParam long doctorId) {
             Instant start = Instant.parse("2027-03-01T09:00:00Z");
             appointments.saveAndFlush(Appointment.confirmedForAccount(doctorId, 1L, OfferingType.CABINET, start, 30,
-                    1L, 1L, UUID.randomUUID()));
+                    1L, 1L, UUID.randomUUID(), start.minusSeconds(86_400)));
             appointments.saveAndFlush(Appointment.confirmedForAccount(doctorId, 1L, OfferingType.CABINET,
-                    start.plusSeconds(15 * 60), 30, 2L, 2L, UUID.randomUUID()));
+                    start.plusSeconds(15 * 60), 30, 2L, 2L, UUID.randomUUID(), start.minusSeconds(86_400)));
             return "not reached";
         }
     }

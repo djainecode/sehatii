@@ -8,14 +8,16 @@ import java.util.Optional;
  * business answer, mapped to error codes 1.7's codes by name. The global error handler answers a mapped
  * violation with its code; any other integrity violation is a bug and answers 500 INTERNAL_ERROR.
  *
- * <p>A slice adds its constraints here when it builds the code path that can hit them (for example the
- * idempotency key's {@code appointment_idempotency_uq} with slice 7's replay rule, CV-12).
+ * <p>A slice adds its constraints here when it builds the code path that can hit them. Slice 7 added the idempotency
+ * key's {@code appointment_idempotency_uq} (CV-12): two bookings with one key for two doctors don't share a lock, so
+ * the second insert meets the unique index, and the answer is the one a replay check would give.
  */
 public final class ConstraintCodes {
 
     private static final Map<String, ErrorCode> CODES = Map.of(
             "appointment_no_overlap_ex", ErrorCode.SLOT_TAKEN,                        // log 6.4, V005
             "appointment_guest_active_uq", ErrorCode.GUEST_ACTIVE_APPOINTMENT_EXISTS, // BR-07, V005
+            "appointment_idempotency_uq", ErrorCode.IDEMPOTENCY_KEY_REUSED,           // CV-12, V005 (slice 7)
             "account_email_uq", ErrorCode.EMAIL_TAKEN,                                // BR-02, V003 (409 at approval)
             "account_phone_uq", ErrorCode.PHONE_TAKEN);                               // BR-02, V003 (409 at approval)
 

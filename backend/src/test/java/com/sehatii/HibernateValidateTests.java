@@ -80,7 +80,7 @@ class HibernateValidateTests extends DatabaseTestBase {
             // varchar-plus-CHECK enums, start and end without the range, version, identity key (scheduling schema)
             Instant start = Instant.parse("2027-02-01T09:00:00Z");
             Appointment saved = appointments.saveAndFlush(Appointment.confirmedForAccount(2101L, 1L,
-                    OfferingType.CABINET, start, 30, 1L, accountId, UUID.randomUUID()));
+                    OfferingType.CABINET, start, 30, 1L, accountId, UUID.randomUUID(), start.minusSeconds(86_400)));
             appointmentId = saved.getId();
             Map<String, Object> row = jdbc.queryForMap(
                     "select status, origin, offering_type, version,"

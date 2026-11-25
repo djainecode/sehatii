@@ -102,6 +102,11 @@ sehatii:
   sms:
     # Log 9.7: the one log line with an SMS's text exists in the development profile only (application-dev.yml).
     log-text: false
+  notification:
+    # S9-32 B: appointment messages by SMS. Off while cut-list item 7 holds (in-app and email only in slice 9's
+    # first pass); scheduling's channelsUsed and, from slice 9, notification's dispatcher read this one switch. The
+    # OTP's SMS doesn't depend on it.
+    appointment-sms-enabled: false
   mail:
     # The sender of every email (a configuration value; the support address of the platform settings is another
     # thing, IF-12). Mailpit accepts any sender.

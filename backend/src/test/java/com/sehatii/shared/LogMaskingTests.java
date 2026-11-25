@@ -9,15 +9,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.sehatii.GuestFlow;
+import com.sehatii.PracticeFixtures;
 import com.sehatii.WebTestBase;
 import com.sehatii.WebTestSupport;
 import com.sehatii.identity.internal.domain.Account;
 import com.sehatii.identity.internal.persistence.AccountRepository;
 import com.sehatii.identity.internal.security.SessionCookies;
 import com.sehatii.notification.internal.sms.SimulatedSmsGateway;
-import com.sehatii.scheduling.internal.application.BookingRequest;
-import com.sehatii.scheduling.internal.application.BookingService;
-import com.sehatii.scheduling.internal.domain.OfferingType;
+import com.sehatii.search.internal.readmodel.SearchReadModel;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
 import java.time.Instant;
@@ -45,7 +44,8 @@ import org.springframework.test.web.servlet.MvcResult;
  *
  * <p>Security summary 1.2 asks for "a login, an OTP and a booking". Login and the OTP are slice 1's, so step 7 runs
  * what exists (CN-8 candidate C8-06): a session started and refreshed, a refresh token replayed (the reuse warning),
- * a simulated SMS holding a code, a booking, a booking refused by the exclusion constraint without the lock, a
+ * a simulated SMS holding a code, a booking (EP-110 since slice 7's D1), a booking refused by the exclusion constraint
+ * without the lock, a
  * duplicate email refused by the database (whose PostgreSQL message would quote the email, if the driver's detail
  * weren't off), and an unexpected 500 with its stack trace. Then it searches everything printed for each secret.
  * Slice 1 adds its OTP (D1: a registration over HTTP, start and verify) and its login (D2: by email and by phone, a
@@ -59,7 +59,7 @@ class LogMaskingTests extends WebTestBase {
     SmsGateway sms;
 
     @Autowired
-    BookingService booking;
+    SearchReadModel readModel;
 
     @Autowired
     AccountRepository accountRepository;
@@ -106,18 +106,37 @@ class LogMaskingTests extends WebTestBase {
         secrets.add(smsPhone);
         codes.add(code);
 
-        // a booking through the service, then one that skips the lock and is refused by the constraint (HTTP).
-        // Both commit an appointment; this test deletes them (test plan 1.1, section 5; D6).
-        long doctor = ThreadLocalRandom.current().nextLong(9_003_000, 9_004_000);
+        // a booking over HTTP (EP-110, slice 7's D1) on a fixture doctor, with the clock fixed on the Monday before its
+        // Tuesday window; then one that skips the lock and is refused by the constraint (HTTP). Both commit an
+        // appointment; this test deletes them, the doctor with its rows, and the patient's OWN profile goes with the
+        // account (test plan 1.1, section 5; D6).
+        PracticeFixtures fixtures = new PracticeFixtures(jdbc, accounts, readModel);
+        long overlapDoctor = ThreadLocalRandom.current().nextLong(9_004_000, 9_005_000);
+        jdbc.update("insert into identity.patient_profile (kind, account_id, first_name, family_name, language)"
+                + " values ('OWN', ?, 'Log', 'Masking', 'en')", patient);
         try {
-            booking.book(new BookingRequest(doctor, 1L, OfferingType.CABINET, Instant.parse("2027-06-01T09:00:00Z"),
-                    30, 1L, patient, UUID.randomUUID()));
-            mvc.perform(post("/api/v1/me/t2104/overlap").param("doctorId", Long.toString(doctor + 1_000))
+            PracticeFixtures.Doctor d = fixtures.doctor("Masking", "UROLOGY").inPerson("CABINET", "2501")
+                    .windowDays(2).create();
+            clock.fixAt(Instant.parse("2027-01-04T08:00:00Z"));
+            Cookie[] bookingSession = accounts.sessionWithCsrf(patient);
+            secrets.add(bookingSession[0].getValue());
+            secrets.add(bookingSession[1].getValue());
+            mvc.perform(post("/api/v1/patient/appointments").cookie(bookingSession)
+                            .header(WebTestSupport.CSRF_HEADER, WebTestSupport.CSRF_VALUE)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"offeringId\":" + d.offeringIds().getFirst() + ",\"consultationTypeId\":null,"
+                                    + "\"startAt\":\"2027-01-05T09:00:00Z\",\"patientAddress\":null,"
+                                    + "\"idempotencyKey\":\"" + UUID.randomUUID() + "\"}"))
+                    .andExpect(status().isCreated());
+            clock.reset();
+            mvc.perform(post("/api/v1/me/t2104/overlap").param("doctorId", Long.toString(overlapDoctor))
                             .cookie(accounts.sessionWithCsrf(patient))
                             .header(WebTestSupport.CSRF_HEADER, WebTestSupport.CSRF_VALUE))
                     .andExpect(status().isConflict());
         } finally {
-            jdbc.update("delete from scheduling.appointment where doctor_id in (?, ?)", doctor, doctor + 1_000);
+            clock.reset();
+            fixtures.deleteCreated();
+            jdbc.update("delete from scheduling.appointment where doctor_id = ?", overlapDoctor);
         }
 
         // the database refuses a duplicate email: Hibernate logs the driver's message, which must not quote it

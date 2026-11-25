@@ -53,10 +53,10 @@ class ConstraintCodesTests extends WebTestBase {
             // 2. without the lock, at the repository
             Instant start = Instant.parse("2027-03-02T09:00:00Z");
             appointments.saveAndFlush(Appointment.confirmedForAccount(doctor, 1L, OfferingType.CABINET, start, 30, 1L,
-                    1L, UUID.randomUUID()));
+                    1L, UUID.randomUUID(), start.minusSeconds(86_400)));
             DataIntegrityViolationException overlap = catchThrowableOfType(DataIntegrityViolationException.class,
                     () -> appointments.saveAndFlush(Appointment.confirmedForAccount(doctor, 1L, OfferingType.CABINET,
-                            start.plusSeconds(10 * 60), 30, 2L, 2L, UUID.randomUUID())));
+                            start.plusSeconds(10 * 60), 30, 2L, 2L, UUID.randomUUID(), start.minusSeconds(86_400))));
             assertThat(overlap).as("the overlapping insert is refused by the database").isNotNull();
             assertThat(ViolatedConstraint.sqlStateOf(overlap)).contains("23P01");
             assertThat(ViolatedConstraint.nameOf(overlap)).contains("appointment_no_overlap_ex");
