@@ -11,6 +11,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -26,7 +27,10 @@ import java.util.UUID;
  *   <li>the {@code version} column with {@code @Version};</li>
  *   <li>an identity key ({@code GENERATED ALWAYS AS IDENTITY}), so Hibernate never sends the id.</li>
  * </ul>
- * Columns with a database default ({@code created_at}, {@code updated_at}) aren't mapped yet.
+ * Slice 7's D1 maps what a booking writes and what the patient's view reads (the type copied at booking, the booked
+ * price, the address of a home visit, the timestamps, the cancellation columns read by the view). The reminder,
+ * completion and no-show timestamps and the extra details (D7, V1-D) stay unmapped until the slice that writes them.
+ * {@code created_at} and {@code updated_at} are written from the injected clock, not the database's default.
  */
 @Entity
 @Table(schema = "scheduling", name = "appointment")
@@ -72,6 +76,57 @@ public class Appointment {
     @Column(name = "idempotency_key", nullable = false)
     private UUID idempotencyKey;
 
+    @Column(name = "consultation_type_id")
+    private Long consultationTypeId;
+
+    @Column(name = "consultation_type_name", length = 60)
+    private String consultationTypeName;
+
+    @Column(name = "booked_price")
+    private Integer bookedPrice;
+
+    @Column(name = "guest_phone", length = 16)
+    private String guestPhone;
+
+    @Column(name = "patient_address", length = 200)
+    private String patientAddress;
+
+    @Column(name = "created_by_account_id")
+    private Long createdByAccountId;
+
+    @Column(name = "confirmed_at")
+    private Instant confirmedAt;
+
+    @Column(name = "attendance_confirmed_at")
+    private Instant attendanceConfirmedAt;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Column(name = "cancelled_by", length = 8)
+    private String cancelledBy;
+
+    @Column(name = "cancel_reason_kind", length = 12)
+    private String cancelReasonKind;
+
+    @Column(name = "cancel_reason", length = 300)
+    private String cancelReason;
+
+    @Column(name = "cancel_late")
+    private Boolean cancelLate;
+
+    @Column(name = "cancel_window_hours")
+    private Short cancelWindowHours;
+
+    @Column(name = "replaced_by_appointment_id")
+    private Long replacedByAppointmentId;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
     @Version
     @Column(name = "version", nullable = false)
     private int version;
@@ -81,7 +136,8 @@ public class Appointment {
 
     /** A confirmed appointment booked by a patient with an account (origin ACCOUNT, AP-01). */
     public static Appointment confirmedForAccount(long doctorId, long offeringId, OfferingType offeringType,
-            Instant startAt, int durationMinutes, long patientProfileId, long patientAccountId, UUID idempotencyKey) {
+            Instant startAt, int durationMinutes, long patientProfileId, long patientAccountId, UUID idempotencyKey,
+            Instant now) {
         if (offeringType == OfferingType.HOME) {
             throw new IllegalArgumentException("a HOME appointment needs the patient's address, which D2 doesn't map");
         }
@@ -97,7 +153,54 @@ public class Appointment {
         a.patientProfileId = patientProfileId;
         a.patientAccountId = patientAccountId;
         a.idempotencyKey = idempotencyKey;
+        a.createdAt = now;
+        a.updatedAt = now;
         return a;
+    }
+
+    /**
+     * AP-01: an online booking by a patient with an account, straight to CONFIRMED (FR-BKG-09; no hold in v1). The
+     * type's name and the booked price are copied (finding 1 of 2a), so a later change to the type doesn't rewrite
+     * the booking. {@code typeId} and {@code typeName} are both null when the doctor has no types; {@code address} is
+     * the home visit's, and null for every other type (appointment_address_ck).
+     */
+    public static Appointment bookedOnline(long doctorId, long offeringId, OfferingType offeringType, Long typeId,
+            String typeName, Integer bookedPrice, Instant startAt, int durationMinutes, String address,
+            long patientProfileId, long patientAccountId, UUID idempotencyKey, Instant now) {
+        if ((offeringType == OfferingType.HOME) != (address != null)) {
+            throw new IllegalArgumentException("an address goes with a HOME appointment, and only with one");
+        }
+        if ((typeId == null) != (typeName == null)) {
+            throw new IllegalArgumentException("a type's id and name go together");
+        }
+        Appointment a = new Appointment();
+        a.doctorId = doctorId;
+        a.offeringId = offeringId;
+        a.offeringType = offeringType;
+        a.consultationTypeId = typeId;
+        a.consultationTypeName = typeName;
+        a.bookedPrice = bookedPrice;
+        a.durationMinutes = (short) durationMinutes;
+        a.startAt = startAt;
+        a.endAt = startAt.plus(Duration.ofMinutes(durationMinutes));   // appointment_length_ck
+        a.status = AppointmentStatus.CONFIRMED;
+        a.origin = Origin.ACCOUNT;
+        a.patientProfileId = patientProfileId;
+        a.patientAccountId = patientAccountId;
+        a.patientAddress = address;
+        a.idempotencyKey = idempotencyKey;
+        a.createdByAccountId = patientAccountId;
+        a.confirmedAt = now;
+        a.createdAt = now;
+        a.updatedAt = now;
+        return a;
+    }
+
+    /** Whether a retry with this appointment's key asks for the same booking (CV-12): the same caller and content. */
+    public boolean sameAccountBooking(long accountId, long offeringId, Long typeId, Instant startAt) {
+        return origin == Origin.ACCOUNT && patientAccountId != null && patientAccountId == accountId
+                && this.offeringId == offeringId && Objects.equals(consultationTypeId, typeId)
+                && this.startAt.equals(startAt);
     }
 
     public Long getId() {
@@ -138,6 +241,66 @@ public class Appointment {
 
     public UUID getIdempotencyKey() {
         return idempotencyKey;
+    }
+
+    public long getPatientProfileId() {
+        return patientProfileId;
+    }
+
+    public Long getPatientAccountId() {
+        return patientAccountId;
+    }
+
+    public Long getConsultationTypeId() {
+        return consultationTypeId;
+    }
+
+    public String getConsultationTypeName() {
+        return consultationTypeName;
+    }
+
+    public Integer getBookedPrice() {
+        return bookedPrice;
+    }
+
+    public String getGuestPhone() {
+        return guestPhone;
+    }
+
+    public String getPatientAddress() {
+        return patientAddress;
+    }
+
+    public Instant getAttendanceConfirmedAt() {
+        return attendanceConfirmedAt;
+    }
+
+    public Instant getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public String getCancelledBy() {
+        return cancelledBy;
+    }
+
+    public String getCancelReasonKind() {
+        return cancelReasonKind;
+    }
+
+    public String getCancelReason() {
+        return cancelReason;
+    }
+
+    public Boolean getCancelLate() {
+        return cancelLate;
+    }
+
+    public Long getReplacedByAppointmentId() {
+        return replacedByAppointmentId;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 
     public int getVersion() {

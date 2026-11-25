@@ -13,9 +13,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * Doctors for slice 6's search and doctor-page tests (slice 6 guide 0.4, section 2.2), written straight into
  * practitioner's tables as the doctor seed writes them, with the options those tests need: offerings with or without
  * a window, home coverage, languages, services, the coverage label, phone-only mode, the exposure, a bio, published
- * prices and types; since slice 6's D4, the window days of an offering and occupying appointments. {@link #index}
+ * prices and types; since slice 6's D4, the window days of an offering and occupying appointments; since slice 7's
+ * D1, the doctor's {@code scheduling.doctor_snapshot} row, written here as EV-09's consumer would write it (unless
+ * {@link Builder#noSnapshot}), the minimum level, SMS allowed, and patients with an OWN profile. {@link #index}
  * puts a doctor in search's read model through its real code ({@link SearchReadModel#refresh}), as an event would.
- * {@link #deleteCreated} removes the doctors with their appointments and search rows; the accounts go with
+ * {@link #deleteCreated} removes the doctors with their appointments (and their history rows), snapshot and search
+ * rows; the accounts (with the patients' OWN profiles) go with
  * {@link WebTestSupport.Accounts#deleteCreated}. Tests may write across schemas; the application may not.
  *
  * <p>Fake data only (test plan 1.1, section 6). Every doctor gets the platform defaults of V010 unless a test sets
@@ -79,6 +82,9 @@ public final class PracticeFixtures {
         private String priceVisibility = "HIDDEN";
         private Integer defaultPrice;
         private boolean active = true;
+        private String minimumLevel = "GUEST";
+        private boolean allowedSms;
+        private boolean snapshot = true;
 
         private Builder(String familyName, String specialty) {
             this.familyName = familyName;
@@ -183,6 +189,24 @@ public final class PracticeFixtures {
             return this;
         }
 
+        /** The minimum level (FR-BKG-08), on the profile and in the snapshot: GUEST or REGISTERED. */
+        public Builder minimumLevel(String level) {
+            minimumLevel = level;
+            return this;
+        }
+
+        /** SMS allowed by the doctor's notification policy (BR-22's doctor side). */
+        public Builder allowedSms() {
+            allowedSms = true;
+            return this;
+        }
+
+        /** No {@code doctor_snapshot} row, as for a doctor EV-09 hasn't reached. */
+        public Builder noSnapshot() {
+            snapshot = false;
+            return this;
+        }
+
         public Doctor create() {
             int n = SEQUENCE.incrementAndGet();
             long account = accounts.create("DOCTOR");
@@ -206,10 +230,15 @@ public final class PracticeFixtures {
                     + " bio_text, bio_language, public_phone, coverage_agreement, booking_mode, minimum_level,"
                     + " modification_policy, cancellation_window_hours, horizon_weeks, default_slot_length_minutes,"
                     + " default_price, price_visibility, profile_exposure, allowed_email, allowed_sms, active)"
-                    + " values (?, ?, ?, ?, ?, ?, now(), ?, ?, ?, ?, ?, ?, 'GUEST', 'FREE', 6, 3, 20, ?, ?, ?, true,"
-                    + " false, ?) returning id", Long.class, account, application, slug, specialty, licence,
+                    + " values (?, ?, ?, ?, ?, ?, now(), ?, ?, ?, ?, ?, ?, ?, 'FREE', 6, 3, 20, ?, ?, ?, true,"
+                    + " ?, ?) returning id", Long.class, account, application, slug, specialty, licence,
                     licence.toLowerCase(), account, bioText, bioLanguage, publicPhone, coverageAgreement,
-                    phoneOnly ? "PHONE_ONLY" : "APPOINTMENTS", defaultPrice, priceVisibility, exposure, active);
+                    phoneOnly ? "PHONE_ONLY" : "APPOINTMENTS", minimumLevel, defaultPrice, priceVisibility, exposure,
+                    allowedSms, active);
+            if (snapshot) {
+                jdbc.update("insert into scheduling.doctor_snapshot (doctor_id, account_id, suspended, minimum_level,"
+                        + " policy_updated_at) values (?, ?, false, ?, now())", doctor, account, minimumLevel);
+            }
             for (String language : languages) {
                 jdbc.update("insert into practitioner.doctor_spoken_language (doctor_id, language_code) values (?, ?)",
                         doctor, language);
@@ -269,7 +298,15 @@ public final class PracticeFixtures {
                 OffsetDateTime.ofInstant(start.plusSeconds(60L * minutes), ZoneOffset.UTC), profile, phone));
     }
 
-    /** Deletes the doctors this fixture created, their appointments and search rows first. */
+    /** A patient account (role PATIENT) with its OWN profile, as registration writes it; its id. */
+    public long patient() {
+        long account = accounts.create("PATIENT");
+        jdbc.update("insert into identity.patient_profile (kind, account_id, first_name, family_name, language)"
+                + " values ('OWN', ?, 'Test', 'Patient', 'fr')", account);
+        return account;
+    }
+
+    /** Deletes the doctors this fixture created, their appointments, history, snapshot and search rows first. */
     public void deleteCreated() {
         for (Long id : appointments) {
             jdbc.update("delete from scheduling.appointment where id = ?", id);
@@ -280,6 +317,10 @@ public final class PracticeFixtures {
         }
         profiles.clear();
         for (Doctor d : created) {
+            jdbc.update("delete from scheduling.appointment_status_history where appointment_id in (select id from"
+                    + " scheduling.appointment where doctor_id = ?)", d.doctorId());
+            jdbc.update("delete from scheduling.appointment where doctor_id = ?", d.doctorId());
+            jdbc.update("delete from scheduling.doctor_snapshot where doctor_id = ?", d.doctorId());
             jdbc.update("delete from search.doctor_entry where doctor_id = ? or slug = ?", d.doctorId(), d.slug());
             jdbc.update("delete from practitioner.offering_coverage_area where offering_id in (select id from"
                     + " practitioner.offering where doctor_id = ?)", d.doctorId());

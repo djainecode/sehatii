@@ -4,6 +4,8 @@ import com.sehatii.scheduling.internal.domain.Appointment;
 import com.sehatii.scheduling.internal.domain.AppointmentStatus;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -25,4 +27,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             @Param("occupying") Collection<AppointmentStatus> occupying);
 
     long countByDoctorId(long doctorId);
+
+    /** The appointment that holds this idempotency key (CV-12; unique, appointment_idempotency_uq). */
+    Optional<Appointment> findByIdempotencyKey(UUID idempotencyKey);
 }
