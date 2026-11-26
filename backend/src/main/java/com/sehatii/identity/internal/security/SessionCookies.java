@@ -19,9 +19,9 @@ import org.springframework.stereotype.Component;
  *   <tr><td>SEHATII_RT</td><td>/api/v1/auth</td><td>7 days</td></tr>
  *   <tr><td>SEHATII_GS</td><td>/api/v1/guest</td><td>30 minutes, as long as the guest session</td></tr>
  * </table>
- * {@code XSRF-TOKEN} is Spring Security's (SecurityConfiguration). {@code SEHATII_GS} is issued by EP-020 (then EP-111
- * and EP-123); the rule for {@code /guest/appointments/**} that reads it comes with the first endpoint there, EP-108,
- * in slice 6.
+ * {@code XSRF-TOKEN} is Spring Security's (SecurityConfiguration). {@code SEHATII_GS} is issued by EP-020 and EP-111
+ * (then EP-123); {@code /guest/appointments/{appointmentId}/**} reads it through {@code GuestRequests.requireSession},
+ * from the first endpoint there, EP-114 (slice 7).
  */
 @Component
 public class SessionCookies {

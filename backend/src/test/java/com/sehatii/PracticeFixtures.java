@@ -283,19 +283,53 @@ public final class PracticeFixtures {
         }
     }
 
-    /** An occupying (CONFIRMED) guest appointment of the doctor from {@code start}, on this offering. */
-    public void occupy(Doctor d, long offeringId, Instant start, int minutes) {
+    /**
+     * An appointment of the doctor for this patient account (its OWN profile), written straight into the table with no
+     * history row, for the reads (slice 7, D3): any status, on an offering of this type ({@code CABINET}, {@code
+     * CLINIC}, {@code VIDEO} or {@code HOME}, which gets an address). A cancelled one carries what V005's cancellation
+     * constraints need: by the patient with no reason, or by the doctor with a written one. Its id; deleted by
+     * {@link #deleteCreated}.
+     */
+    public long appointmentFor(Doctor d, long offeringId, String offeringType, long patientAccountId, Instant start,
+            int minutes, String status) {
+        long profile = jdbc.queryForObject("select id from identity.patient_profile where account_id = ? and kind ="
+                + " 'OWN'", Long.class, patientAccountId);
+        boolean byPatient = status.equals("CANCELLED_BY_PATIENT");
+        boolean byDoctor = status.equals("CANCELLED_BY_DOCTOR");
+        OffsetDateTime cancelledAt = byPatient || byDoctor
+                ? OffsetDateTime.ofInstant(start.minusSeconds(86_400), ZoneOffset.UTC) : null;
+        long id = jdbc.queryForObject("insert into scheduling.appointment (doctor_id, offering_id, offering_type,"
+                + " duration_minutes, start_at, end_at, status, origin, patient_profile_id, patient_account_id,"
+                + " patient_address, idempotency_key, cancelled_at, cancelled_by, cancel_reason_kind, cancel_reason,"
+                + " cancel_late) values (?, ?, ?, ?, ?, ?, ?, 'ACCOUNT', ?, ?, ?, gen_random_uuid(), ?, ?, ?, ?, ?)"
+                + " returning id", Long.class, d.doctorId(), offeringId, offeringType, minutes,
+                OffsetDateTime.ofInstant(start, ZoneOffset.UTC),
+                OffsetDateTime.ofInstant(start.plusSeconds(60L * minutes), ZoneOffset.UTC), status, profile,
+                patientAccountId, offeringType.equals("HOME") ? "12 Rue des Lilas" : null, cancelledAt,
+                byPatient ? "PATIENT" : byDoctor ? "DOCTOR" : null, byPatient ? "NONE" : byDoctor ? "WRITTEN" : null,
+                byDoctor ? "The cabinet is closed that day" : null, byPatient || byDoctor ? Boolean.FALSE : null);
+        appointments.add(id);
+        return id;
+    }
+
+    /**
+     * An occupying (CONFIRMED) guest appointment of the doctor from {@code start}, on this offering: a GUEST profile
+     * "Test Guest" with its own phone. Its id (since slice 7's D3, for the agenda's tests).
+     */
+    public long occupy(Doctor d, long offeringId, Instant start, int minutes) {
         int n = SEQUENCE.incrementAndGet();
         String phone = String.format("+2135598%05d", n % 100_000);
         long profile = jdbc.queryForObject("insert into identity.patient_profile (kind, first_name, family_name, phone,"
                 + " language) values ('GUEST', 'Test', 'Guest', ?, 'fr') returning id", Long.class, phone);
         profiles.add(profile);
-        appointments.add(jdbc.queryForObject("insert into scheduling.appointment (doctor_id, offering_id,"
+        long id = jdbc.queryForObject("insert into scheduling.appointment (doctor_id, offering_id,"
                 + " offering_type, duration_minutes, start_at, end_at, status, origin, patient_profile_id, guest_phone,"
                 + " idempotency_key) values (?, ?, 'CABINET', ?, ?, ?, 'CONFIRMED', 'GUEST', ?, ?, gen_random_uuid())"
                 + " returning id", Long.class, d.doctorId(), offeringId, minutes,
                 OffsetDateTime.ofInstant(start, ZoneOffset.UTC),
-                OffsetDateTime.ofInstant(start.plusSeconds(60L * minutes), ZoneOffset.UTC), profile, phone));
+                OffsetDateTime.ofInstant(start.plusSeconds(60L * minutes), ZoneOffset.UTC), profile, phone);
+        appointments.add(id);
+        return id;
     }
 
     /** A patient account (role PATIENT) with its OWN profile, as registration writes it; its id. */

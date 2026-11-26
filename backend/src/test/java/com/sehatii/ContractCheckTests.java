@@ -87,14 +87,17 @@ class ContractCheckTests extends DatabaseTestBase {
 
         assertThat(listed).as("step 7's five operations (S7-06 A), then each slice's as it lands (slice 1, D1: EP-002,"
                 + " EP-006, EP-007; D2: EP-003; D3: EP-009 to EP-011, EP-013; D4: EP-017 to EP-020; slice 2, D1:"
-                + " EP-030 to EP-035; slice 6, D1: EP-102, EP-103; D2: EP-100, EP-101; slice 7, D1: EP-110; D2: EP-111)")
+                + " EP-030 to EP-035; slice 6, D1: EP-102, EP-103; D2: EP-100, EP-101; slice 7, D1: EP-110; D2: EP-111;"
+                + " D3: EP-112 to EP-116)")
                 .containsExactly("getCsrfToken", "refreshSession", "logout", "listSimulatedSms", "clearSimulatedSms",
                         "getMe", "startRegistration", "verifyRegistration", "login", "inspectAccountLink",
                         "setPasswordFromLink", "verifyEmailFromLink", "getMyProfile", "startGuestBookingOtp",
                         "verifyGuestBookingOtp", "startGuestManageOtp", "verifyGuestManageOtp", "listWilayas",
                         "listCommunes", "listSpecialties", "listSpokenLanguages", "suggestSearchTerms",
                         "getSupportContact", "listPublicSlots", "getPublicAvailability", "searchDoctors",
-                        "getPublicDoctor", "bookAsPatient", "bookAsGuest");
+                        "getPublicDoctor", "bookAsPatient", "bookAsGuest",
+                        "listMyUpcomingAppointments", "getMyAppointment", "getGuestAppointment", "getAgenda",
+                        "getPracticeAppointment");
         assertThat(problems).as(report).isEmpty();
     }
 
