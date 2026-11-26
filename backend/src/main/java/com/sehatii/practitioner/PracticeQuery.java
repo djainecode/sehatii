@@ -43,6 +43,13 @@ public interface PracticeQuery {
      */
     List<WindowFacts> windows(long doctorId, LocalDate from, LocalDate to);
 
+    /**
+     * The doctor's days off that overlap {@code from} to {@code to} (both included), by start: the agenda shows them
+     * (EP-115; contract fit 1.0, {@code Agenda.daysOff}), where {@link #windows} only leaves their dates out. Slice 7's
+     * D3.
+     */
+    List<DayOffFacts> daysOff(long doctorId, LocalDate from, LocalDate to);
+
     /** The doctor's active consultation types, by duration then name. Empty for a doctor with none (test data 1.0's case). */
     List<TypeFacts> consultationTypes(long doctorId);
 
@@ -88,6 +95,10 @@ public interface PracticeQuery {
 
     /** An active window placed on a date: the window, its offering, the date, and its bounds (local time, IF-19's zone). */
     record WindowFacts(long windowId, long offeringId, LocalDate date, LocalTime start, LocalTime end) {
+    }
+
+    /** A day off: its id and its dates, both included (V004, {@code practitioner.day_off}). */
+    record DayOffFacts(long dayOffId, LocalDate from, LocalDate to) {
     }
 
     /** An active consultation type. */

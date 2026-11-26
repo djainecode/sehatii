@@ -59,6 +59,14 @@ public class AppointmentViews {
     public AppointmentView forPatient(long appointmentId, String language) {
         Appointment a = appointments.findById(appointmentId)
                 .orElseThrow(() -> new IllegalStateException("no appointment " + appointmentId));
+        return view(a, language);
+    }
+
+    /**
+     * The patient's view of a loaded appointment: EP-113 and EP-114 load it first, to check who may see it. Public, so
+     * a call from another bean goes through the proxy.
+     */
+    public AppointmentView view(Appointment a, String language) {
         OfferingFacts offering = practice.offering(a.getOfferingId())
                 .orElseThrow(() -> new IllegalStateException("no offering " + a.getOfferingId()));
         DoctorCard card = practice.doctorCards(List.of(a.getDoctorId())).stream().findFirst()
@@ -149,7 +157,8 @@ public class AppointmentViews {
                 .orElseThrow(() -> new IllegalStateException("no appointment " + appointmentId));
     }
 
-    private Cancellation cancellation(Appointment a) {
+    /** The cancellation block, for the patient's and the doctor's views alike (null unless cancelled). */
+    public Cancellation cancellation(Appointment a) {
         if (a.getCancelledAt() == null) {
             return null;
         }

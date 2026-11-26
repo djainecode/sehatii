@@ -104,6 +104,18 @@ class PracticeQueryService implements PracticeQuery {
 
     @Override
     @Transactional(readOnly = true)
+    public List<DayOffFacts> daysOff(long doctorId, LocalDate from, LocalDate to) {
+        if (to.isBefore(from)) {
+            return List.of();
+        }
+        return jdbc.query("select id, from_date, to_date from practitioner.day_off where doctor_id = ?"
+                + " and to_date >= ? and from_date <= ? order by from_date, id",
+                (rs, n) -> new DayOffFacts(rs.getLong(1), rs.getObject(2, LocalDate.class),
+                        rs.getObject(3, LocalDate.class)), doctorId, from, to);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<WindowFacts> windows(long doctorId, LocalDate from, LocalDate to) {
         if (to.isBefore(from)) {
             return List.of();

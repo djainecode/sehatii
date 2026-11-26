@@ -1,11 +1,13 @@
 package com.sehatii.scheduling.internal.application;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
 /**
  * The patient's view of one appointment (contract 1.1, {@code Appointment}): what EP-110 answers, and what EP-113 and
  * EP-114 will answer (slice 7, D3). Every field is present; the nullable ones are null when they don't apply.
  */
+@Schema(name = "Appointment")
 public record AppointmentView(long id, String status, Instant startAt, Instant endAt, AppointmentDoctor doctor,
         AppointmentOffering offering, AppointmentType consultationType, String patientAddress,
         Instant attendanceConfirmedAt, PatientActions allowedActions, PatientBlockedReasons blockedReasons,

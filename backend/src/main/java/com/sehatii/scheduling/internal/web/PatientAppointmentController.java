@@ -1,11 +1,14 @@
 package com.sehatii.scheduling.internal.web;
 
+import com.sehatii.scheduling.internal.application.AppointmentPage;
+import com.sehatii.scheduling.internal.application.AppointmentReads;
 import com.sehatii.scheduling.internal.application.AppointmentView;
 import com.sehatii.scheduling.internal.application.AppointmentViews;
 import com.sehatii.scheduling.internal.application.BookingService;
 import com.sehatii.scheduling.internal.application.PatientBooking;
 import com.sehatii.shared.Caller;
 import com.sehatii.shared.RequestLanguage;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -20,14 +23,17 @@ import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The patient's appointments (contract 1.1, tag Appointments). Slice 7's D1: EP-110, booking for oneself (PAT-01,
- * SQ-01, AP-01). The list and the detail (EP-112, EP-113) come with D3. {@code /patient/**} is PATIENT only, and the
- * engine checks APPOINTMENT_BOOK (permissions 1.8).
+ * SQ-01, AP-01); D3: the upcoming list and one appointment (EP-112, EP-113; PAT-02, PAT-03). {@code /patient/**} is
+ * PATIENT only; the engine checks APPOINTMENT_BOOK and the reads APPOINTMENT_MANAGE_OWN (permissions 1.8).
  */
 @RestController
 class PatientAppointmentController {
@@ -47,10 +53,34 @@ class PatientAppointmentController {
 
     private final BookingService booking;
     private final AppointmentViews views;
+    private final AppointmentReads reads;
 
-    PatientAppointmentController(BookingService booking, AppointmentViews views) {
+    PatientAppointmentController(BookingService booking, AppointmentViews views, AppointmentReads reads) {
         this.booking = booking;
         this.views = views;
+        this.reads = reads;
+    }
+
+    /** EP-112: the caller's upcoming appointments, a page at a time (from page 1; 10 a page, 50 at most). */
+    @GetMapping("/api/v1/patient/appointments")
+    AppointmentPage listMyUpcomingAppointments(
+            @Parameter(schema = @Schema(type = "integer")) @RequestParam(name = "page", required = false) Integer page,
+            @Parameter(schema = @Schema(type = "integer")) @RequestParam(name = "size", required = false) Integer size,
+            HttpServletRequest request) {
+        Caller caller = Caller.require();
+        AppointmentReads.checkParameters(page, size, null, null);
+        String language = RequestLanguage.of(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+        return reads.upcomingForPatient(caller.accountId(), page == null ? 1 : page,
+                size == null ? AppointmentReads.DEFAULT_SIZE : size, language);
+    }
+
+    /** EP-113: one of the caller's appointments, in every status; another patient's answers 404 (OWN-01). */
+    @GetMapping("/api/v1/patient/appointments/{appointmentId}")
+    AppointmentView getMyAppointment(@PathVariable("appointmentId") @Min(1) Long appointmentId,
+            HttpServletRequest request) {
+        Caller caller = Caller.require();
+        String language = RequestLanguage.of(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+        return reads.forPatient(caller.accountId(), appointmentId, language);
     }
 
     /**
