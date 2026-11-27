@@ -1,0 +1,73 @@
+{
+  "summary": {
+    "title": "Appointment summary",
+    "openInMaps": "Open in maps",
+    "visitAddress": "Visit address",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min"
+  },
+  "policy": {
+    "cancel": "Cancel up to {{n}} hours before the visit; later cancellations are marked late.",
+    "rescheduleFree": "You can reschedule until the visit starts; a change inside those {{n}} hours is marked late too.",
+    "rescheduleLocked": "Rescheduling is not available: cancel and book a new time."
+  },
+  "list": {
+    "title": "My appointments",
+    "doctor": "Doctor",
+    "place": "Place",
+    "when": "Date and time",
+    "status": "Status",
+    "emptyTitle": "No upcoming appointments",
+    "emptyBody": "Book a visit and it will appear here.",
+    "findDoctor": "Find a doctor",
+    "hint": "Finished and cancelled appointments leave this list. Open them from their notification."
+  },
+  "detail": {
+    "title": "Appointment",
+    "back": "Back to my appointments",
+    "started": "This appointment has started. Contact the doctor.",
+    "completed": "This appointment is kept here for your records.",
+    "noShow": "The doctor marked this appointment as missed.",
+    "youCancelled": "You cancelled this appointment.",
+    "youMoved": "You moved it to {{when}}",
+    "doctorCancelled": "The doctor cancelled this appointment.",
+    "doctorMoved": "The doctor moved it to {{when}}",
+    "reasonFromDoctor": "Reason from the doctor",
+    "openNew": "Open the new appointment",
+    "useNewLink": "Use the link in your new message.",
+    "chooseAnother": "Choose another time with this doctor"
+  },
+  "actions": {
+    "confirmAttendance": "Confirm attendance",
+    "reschedule": "Reschedule",
+    "cancel": "Cancel appointment",
+    "call": "Call"
+  },
+  "cancelSheet": {
+    "title": "Cancel this appointment?",
+    "late": "This is inside the doctor's cancellation window ({{n}} hours). It will be recorded as a late cancellation.",
+    "keep": "Keep it",
+    "confirm": "Cancel appointment",
+    "anyway": "Cancel anyway"
+  },
+  "reschedule": {
+    "title": "Choose a new time",
+    "back": "Back to appointment",
+    "pick": "New time",
+    "confirm": "Confirm the move",
+    "cancelInstead": "Cancel this appointment instead",
+    "fromTo": "From → to"
+  },
+  "gate": {
+    "title": "Confirm it's you",
+    "continue": "Continue",
+    "noLinkTitle": "Open the link from your message again",
+    "noLinkBody": "We could not find your link.",
+    "invalidTitle": "Link not valid",
+    "alreadySent": "A code was already sent. Enter it, or wait for the countdown.",
+    "sessionOverTitle": "Session over",
+    "enterAgain": "Enter the code again",
+    "newLink": "Your new link",
+    "iSaved": "I saved it"
+  }
+}

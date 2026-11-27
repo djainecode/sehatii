@@ -1,0 +1,77 @@
+{
+  "home": {
+    "title": "Trouver un médecin",
+    "subtitle": "Recherchez par spécialité et lieu, puis réservez en ligne."
+  },
+  "form": {
+    "visitType": "Type de visite",
+    "inPerson": "En personne",
+    "video": "Vidéo",
+    "home": "À domicile",
+    "specialty": "Spécialité ou service",
+    "specialtyPlaceholder": "Par exemple : dentiste",
+    "noMatch": "Aucun résultat pour le texte saisi. Essayez une autre orthographe.",
+    "listFailed": "Une liste n'a pas pu être chargée.",
+    "retry": "Réessayer",
+    "wilaya": "Wilaya",
+    "wilayaRequired": "Votre wilaya",
+    "wilayaPlaceholder": "Toutes les wilayas",
+    "commune": "Commune",
+    "communePlaceholder": "Toutes les communes",
+    "when": "Quand",
+    "anyDay": "N'importe quand",
+    "today": "Aujourd'hui",
+    "thisWeek": "Cette semaine",
+    "pickDate": "Choisir une date",
+    "submit": "Rechercher",
+    "homeNeedsWilaya": "Choisissez votre wilaya pour trouver les médecins qui se déplacent",
+    "pickFromList": "Choisissez une spécialité dans la liste",
+    "chooseSpecialty": "Sélectionnez une spécialité ou un service",
+    "chooseWilaya": "Sélectionnez votre wilaya"
+  },
+  "results": {
+    "title": "Médecins",
+    "titleFor": "Médecins : {{term}}",
+    "changeSearch": "Modifier la recherche",
+    "refine": "Affiner et trier",
+    "emptyTitle": "Aucun médecin trouvé",
+    "emptyBody": "Essayez l'un de ces changements.",
+    "tryVideoTitle": "Essayez la vidéo",
+    "tryVideoBody": "Les médecins en vidéo vous reçoivent de n'importe où.",
+    "tryVideoAction": "Essayer la vidéo",
+    "anyPlace": "Chercher dans toutes les wilayas",
+    "anyDay": "N'importe quand",
+    "backToFirst": "Aller à la page 1"
+  },
+  "refine": {
+    "sort": "Trier par",
+    "sortEarliest": "Premier créneau",
+    "sortName": "Nom",
+    "sortPrice": "Prix",
+    "language": "Langue parlée",
+    "anyLanguage": "Toutes les langues",
+    "minPrice": "Tarif minimum",
+    "maxPrice": "Tarif maximum",
+    "priceRange": "Le minimum ne peut pas dépasser le maximum",
+    "coverage": "Conventionné"
+  },
+  "card": {
+    "verified": "Vérifié",
+    "videoAvailable": "Vidéo disponible",
+    "coverageAgreement": "Conventionné",
+    "call": "Appeler",
+    "onlineNotAvailable": "La réservation en ligne n'est pas disponible pour les visites en personne.",
+    "from": "À partir de",
+    "next": "Prochain",
+    "noFreeTime": "Aucun créneau libre en ligne pour le moment",
+    "seeAllTimes": "Voir tous les créneaux",
+    "viewProfile": "Voir le profil",
+    "offeringTabs": "Lieux"
+  },
+  "map": {
+    "label": "Carte des résultats",
+    "unavailable": "Carte indisponible",
+    "show": "Afficher la carte",
+    "hide": "Masquer la carte"
+  }
+}

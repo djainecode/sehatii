@@ -1,0 +1,6 @@
+.flip {
+  display: inline-flex;
+  @mixin rtl {
+    transform: scaleX(-1);
+  }
+}

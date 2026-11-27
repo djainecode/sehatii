@@ -22,6 +22,7 @@ import { useAuthStore } from '../../../app/authStore';
 import { useLogout } from '../../../features/auth/api/useLogout';
 import { NotificationBell } from '../../../features/notifications/components/NotificationBell';
 import { EmailVerificationBanner } from '../../../features/auth/components/EmailVerificationBanner';
+import { MyAppointmentsLink } from '../../../features/appointments/components/MyAppointmentsLink';
 import classes from './AppShell.module.css';
 
 const LANGUAGES = [
@@ -31,7 +32,7 @@ const LANGUAGES = [
 ];
 
 export function AppShell() {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation('shared');
   const account = useAuthStore((s) => s.account);
   const sessionExpired = useAuthStore((s) => s.sessionExpired);
   const setSessionExpired = useAuthStore((s) => s.setSessionExpired);
@@ -80,6 +81,7 @@ export function AppShell() {
 
           {/* Right side */}
           <Group gap="sm">
+            <MyAppointmentsLink />
             {/* Language switch */}
             <Select
               data={LANGUAGES}

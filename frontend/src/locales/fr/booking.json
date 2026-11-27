@@ -1,0 +1,78 @@
+{
+  "picker": {
+    "days": "Jours",
+    "times": "Horaires",
+    "emptyDay": "Aucun créneau ce jour",
+    "nextAvailability": "Prochaine disponibilité : {{day}}",
+    "next": "Prochain : {{day}}",
+    "seeAll": "Voir tous les créneaux",
+    "showFewer": "Voir moins",
+    "nothingInHorizon": "Aucun créneau libre en ligne pour le moment"
+  },
+  "page": {
+    "backToResults": "Retour aux résultats"
+  },
+  "profile": {
+    "about": "À propos",
+    "languages": "Langues",
+    "places": "Lieux",
+    "openInMaps": "Ouvrir dans les cartes",
+    "phone": "Téléphone"
+  },
+  "panel": {
+    "title": "Réserver une visite",
+    "offerings": "Lieux",
+    "type": "Type de consultation",
+    "minutes": "{{count}} min",
+    "fee": "Tarif",
+    "continue": "Continuer",
+    "timeDropped": "Le créneau choisi ne convient plus. Choisissez-en un autre.",
+    "forPatients": "La réservation est réservée aux patients.",
+    "registeredOnlyTitle": "Patients inscrits uniquement",
+    "registeredOnlyBody": "Ce médecin accepte les réservations des patients inscrits. Connectez-vous ou créez un compte pour continuer.",
+    "logIn": "Se connecter",
+    "register": "Créer un compte"
+  },
+  "guest": {
+    "title": "Vos coordonnées",
+    "codeTitle": "Confirmez votre numéro",
+    "firstName": "Prénom",
+    "familyName": "Nom",
+    "phone": "Téléphone mobile",
+    "phoneHelp": "Nous envoyons un code à ce numéro.",
+    "email": "E-mail (facultatif)",
+    "emailHelp": "Pour une confirmation par e-mail.",
+    "address": "Adresse de la visite",
+    "sendCode": "Envoyer le code",
+    "verifyAndBook": "Vérifier et réserver",
+    "haveAccount": "Vous avez un compte ? Connectez-vous",
+    "changeTime": "Changer l'horaire",
+    "activeExistsBody": "Gérez-la depuis votre lien de confirmation, ou connectez-vous."
+  },
+  "form": {
+    "addressRequired": "Saisissez l'adresse de la visite"
+  },
+  "review": {
+    "title": "Vérifiez votre réservation",
+    "bookingFor": "Réservation pour",
+    "before": "Avant de confirmer",
+    "confirm": "Confirmer la réservation",
+    "backToDoctor": "Retour à la page du médecin",
+    "searchAgain": "Nouvelle recherche"
+  },
+  "confirmed": {
+    "title": "Votre rendez-vous est réservé",
+    "alreadyMade": "Votre réservation est déjà faite. Nous n'avons pas pu charger le résumé.",
+    "sentTo": "Nous avons envoyé une confirmation à",
+    "sentSms": "Nous avons envoyé une confirmation par SMS au",
+    "noOtherMessage": "Aucun autre message ne sera envoyé. Gardez le lien ci-dessous.",
+    "patientEmailed": "Il est dans vos rendez-vous, et nous l'avons envoyé par e-mail.",
+    "patientInApp": "Il est dans vos rendez-vous.",
+    "manageLink": "Votre lien pour gérer cette réservation",
+    "keepLink": "Gardez ce lien. C'est le seul moyen de gérer votre réservation sans compte.",
+    "openAppointment": "Ouvrir le rendez-vous",
+    "manage": "Gérer la réservation",
+    "createAccount": "Créer un compte",
+    "backToSearch": "Retour à la recherche"
+  }
+}

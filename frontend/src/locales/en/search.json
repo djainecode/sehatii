@@ -1,0 +1,77 @@
+{
+  "home": {
+    "title": "Find a doctor",
+    "subtitle": "Search by specialty and place, then book online."
+  },
+  "form": {
+    "visitType": "Type of visit",
+    "inPerson": "In person",
+    "video": "Video",
+    "home": "Home visit",
+    "specialty": "Specialty or service",
+    "specialtyPlaceholder": "For example: dentist",
+    "noMatch": "No match for the typed text. Try another spelling.",
+    "listFailed": "A list could not be loaded.",
+    "retry": "Retry",
+    "wilaya": "Wilaya",
+    "wilayaRequired": "Your wilaya",
+    "wilayaPlaceholder": "Any wilaya",
+    "commune": "Commune",
+    "communePlaceholder": "Any commune",
+    "when": "When",
+    "anyDay": "Any day",
+    "today": "Today",
+    "thisWeek": "This week",
+    "pickDate": "Pick a date",
+    "submit": "Search",
+    "homeNeedsWilaya": "Choose your wilaya so we can find doctors who come to you",
+    "pickFromList": "Choose a specialty from the list",
+    "chooseSpecialty": "Select a specialty or service",
+    "chooseWilaya": "Select your wilaya"
+  },
+  "results": {
+    "title": "Doctors",
+    "titleFor": "Doctors: {{term}}",
+    "changeSearch": "Change your search",
+    "refine": "Refine and sort",
+    "emptyTitle": "No doctor found",
+    "emptyBody": "Try one of these changes.",
+    "tryVideoTitle": "Try video visits",
+    "tryVideoBody": "Video doctors can see you from anywhere.",
+    "tryVideoAction": "Try video visits",
+    "anyPlace": "Search every wilaya",
+    "anyDay": "Any day",
+    "backToFirst": "Go to page 1"
+  },
+  "refine": {
+    "sort": "Sort by",
+    "sortEarliest": "Earliest time",
+    "sortName": "Name",
+    "sortPrice": "Price",
+    "language": "Spoken language",
+    "anyLanguage": "Any language",
+    "minPrice": "Minimum fee",
+    "maxPrice": "Maximum fee",
+    "priceRange": "The minimum cannot be above the maximum",
+    "coverage": "Social-security agreement"
+  },
+  "card": {
+    "verified": "Verified",
+    "videoAvailable": "Video available",
+    "coverageAgreement": "Social-security agreement",
+    "call": "Call",
+    "onlineNotAvailable": "Online booking is not available for in-person visits.",
+    "from": "From",
+    "next": "Next",
+    "noFreeTime": "No free time online right now",
+    "seeAllTimes": "See all times",
+    "viewProfile": "View profile",
+    "offeringTabs": "Places"
+  },
+  "map": {
+    "label": "Map of results",
+    "unavailable": "Map unavailable",
+    "show": "Show map",
+    "hide": "Hide map"
+  }
+}

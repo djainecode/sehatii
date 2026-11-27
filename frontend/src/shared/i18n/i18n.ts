@@ -16,6 +16,18 @@ import frCommon from '../../locales/fr/common.json';
 import frAuth from '../../locales/fr/auth.json';
 import frErrors from '../../locales/fr/errors.json';
 import frNotifications from '../../locales/fr/notifications.json';
+import enShared from '../../locales/en/shared.json';
+import arShared from '../../locales/ar/shared.json';
+import frShared from '../../locales/fr/shared.json';
+import enSearch from '../../locales/en/search.json';
+import arSearch from '../../locales/ar/search.json';
+import frSearch from '../../locales/fr/search.json';
+import enBooking from '../../locales/en/booking.json';
+import arBooking from '../../locales/ar/booking.json';
+import frBooking from '../../locales/fr/booking.json';
+import enAppointments from '../../locales/en/appointments.json';
+import arAppointments from '../../locales/ar/appointments.json';
+import frAppointments from '../../locales/fr/appointments.json';
 
 i18n
   .use(LanguageDetector)
@@ -27,18 +39,30 @@ i18n
         auth: enAuth,
         errors: enErrors,
         notifications: enNotifications,
+        shared: enShared,
+        search: enSearch,
+        booking: enBooking,
+        appointments: enAppointments,
       },
       ar: {
         common: arCommon,
         auth: arAuth,
         errors: arErrors,
         notifications: arNotifications,
+        shared: arShared,
+        search: arSearch,
+        booking: arBooking,
+        appointments: arAppointments,
       },
       fr: {
         common: frCommon,
         auth: frAuth,
         errors: frErrors,
         notifications: frNotifications,
+        shared: frShared,
+        search: frSearch,
+        booking: frBooking,
+        appointments: frAppointments,
       },
     },
     fallbackLng: 'en',

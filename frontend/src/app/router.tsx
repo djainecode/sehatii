@@ -15,17 +15,7 @@ import { LinkResultPage } from '../features/auth/pages/LinkResultPage';
 
 // All other screens — placeholders until Dev 2 / Dev 3 implement them
 import {
-  HomePage,
-  SearchResultsPage,
-  DoctorPage,
-  BookingConfirmationPage,
-  ReschedulePage,
   ProfilePage,
-  BookingReviewPage,
-  GuestDetailsPage,
-  ManageGuestBookingPage,
-  MyAppointmentsPage,
-  AppointmentDetailPage,
   DoctorApplicationPage,
   AgendaPage,
   ScheduleBuilderPage,
@@ -44,11 +34,15 @@ import {
   AuditLogPage,
 } from '../features/placeholders';
 
+// Patient side (Dev 2)
+import { patientPublicRoutes, patientOnlyRoutes } from './patientRoutes';
+
 /** Guard: redirects if not logged in or wrong role */
 function RequireAuth({ role }: { role?: 'PATIENT' | 'DOCTOR' | 'ADMIN' }) {
   const account = useAuthStore((s) => s.account);
-  if (!account) return <Navigate to="/login" replace />;
-  if (role && account.role !== role) return <Navigate to="/" replace />;
+  // The mock server has no login for visitors yet, so the patient screens stay open there.
+  if (!account && !__USE_MOCK__) return <Navigate to="/login" replace />;
+  if (role && account && account.role !== role) return <Navigate to="/" replace />;
   return <Outlet />;
 }
 
@@ -58,26 +52,18 @@ export const router = createBrowserRouter([
     errorElement: <ServerErrorPage />,
     children: [
       // Public
-      { path: '/', element: <HomePage /> },
-      { path: '/search', element: <SearchResultsPage /> },
-      { path: '/doctors/:slug', element: <DoctorPage /> },
+      ...patientPublicRoutes,
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/set-password', element: <SetPasswordPage /> },
       { path: '/link/:kind', element: <LinkResultPage /> },
-      { path: '/booking/guest', element: <GuestDetailsPage /> },
-      { path: '/booking/confirmation', element: <BookingConfirmationPage /> },
-      { path: '/manage/:token', element: <ManageGuestBookingPage /> },
 
       // Patient-only
       {
         element: <RequireAuth role="PATIENT" />,
         children: [
-          { path: '/booking/review', element: <BookingReviewPage /> },
-          { path: '/appointments', element: <MyAppointmentsPage /> },
-          { path: '/appointments/:id', element: <AppointmentDetailPage /> },
-          { path: '/appointments/:id/reschedule', element: <ReschedulePage /> },
+          ...patientOnlyRoutes,
         ],
       },
 

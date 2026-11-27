@@ -1,0 +1,13 @@
+.card {
+  scroll-margin-top: var(--mantine-spacing-xl);
+
+  &[data-highlighted] {
+    border-color: var(--mantine-primary-color-filled);
+    box-shadow: var(--mantine-shadow-md);
+  }
+}
+
+.chip {
+  min-height: var(--touch-target);
+  padding-inline: var(--mantine-spacing-xs);
+}

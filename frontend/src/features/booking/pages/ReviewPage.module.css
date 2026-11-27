@@ -1,0 +1,13 @@
+.withBar {
+  padding-bottom: calc(var(--touch-target) * 2);
+}
+
+.bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  background-color: var(--mantine-color-body);
+  border-top: 1px solid var(--mantine-color-default-border);
+  z-index: 100;
+}

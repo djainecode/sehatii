@@ -1,0 +1,128 @@
+{
+  "app": {
+    "name": "Sehatii",
+    "skipToContent": "Aller au contenu"
+  },
+  "nav": {
+    "search": "Rechercher",
+    "myAppointments": "Mes rendez-vous",
+    "login": "Se connecter",
+    "register": "Créer un compte",
+    "settings": "Paramètres",
+    "logout": "Se déconnecter",
+    "language": "Langue",
+    "menu": "Menu"
+  },
+  "footer": {
+    "practitioner": "Vous êtes praticien ?",
+    "contact": "Contact"
+  },
+  "actions": {
+    "retry": "Réessayer",
+    "back": "Retour",
+    "close": "Fermer",
+    "continue": "Continuer",
+    "cancel": "Annuler",
+    "copy": "Copier",
+    "copied": "Copié",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "search": "Rechercher"
+  },
+  "pager": {
+    "page": "Page {{page}} sur {{total}}",
+    "results": "{{count}} résultats",
+    "backToFirst": "Aller à la page 1"
+  },
+  "price": "{{amount}} DA",
+  "requestId": "Identifiant de la requête : {{id}}",
+  "loading": "Chargement…",
+  "waitRetry": "Trop de requêtes. Patientez {{seconds}} secondes puis réessayez.",
+  "notFound": {
+    "title": "Page introuvable",
+    "body": "Cette page n'existe pas ou n'est plus disponible."
+  },
+  "forbidden": {
+    "title": "Non disponible pour votre compte",
+    "body": "Cette page est réservée aux patients."
+  },
+  "offeringType": {
+    "CABINET": "Au cabinet",
+    "CLINIC": "En clinique",
+    "VIDEO": "Téléconsultation",
+    "HOME": "Visite à domicile"
+  },
+  "location": {
+    "video": "Téléconsultation"
+  },
+  "status": {
+    "CONFIRMED": "Confirmé",
+    "COMPLETED": "Terminé",
+    "NO_SHOW": "Absent",
+    "CANCELLED_BY_PATIENT": "Annulé par le patient",
+    "CANCELLED_BY_DOCTOR": "Annulé par le médecin",
+    "CHECKED_IN": "Arrivé",
+    "REQUESTED": "Demandé",
+    "HELD": "Réservé",
+    "REJECTED": "Refusé",
+    "EXPIRED": "Expiré",
+    "attendanceConfirmed": "Présence confirmée"
+  },
+  "errors": {
+    "SLOT_TAKEN": "Quelqu'un vient de prendre ce créneau. Choisissez-en un autre.",
+    "SLOT_NOT_AVAILABLE": "Quelqu'un vient de prendre ce créneau. Choisissez-en un autre.",
+    "LEAD_TIME_NOT_MET": "Ce créneau est trop proche pour une réservation en ligne. Choisissez un créneau plus tard.",
+    "DOCTOR_NOT_BOOKABLE": "Ce médecin n'est plus disponible en ligne.",
+    "MINIMUM_LEVEL_NOT_MET": "Ce médecin n'accepte que les patients inscrits.",
+    "GUEST_ACTIVE_APPOINTMENT_EXISTS": "Ce numéro de téléphone a déjà une réservation active.",
+    "OTP_INVALID": "Code incorrect.",
+    "OTP_EXPIRED": "Ce code a expiré. Demandez-en un nouveau.",
+    "OTP_ATTEMPTS_EXCEEDED": "Trop de codes erronés. Demandez-en un nouveau.",
+    "OTP_RESEND_TOO_SOON": "Un code a déjà été envoyé. Patientez avant d'en demander un autre.",
+    "OTP_RATE_LIMITED": "Trop de codes demandés pour ce numéro. Réessayez dans une heure.",
+    "OTP_PROOF_INVALID": "Votre code a expiré ; nous allons en envoyer un nouveau.",
+    "PHONE_NOT_ACCEPTED": "Ce numéro n'est pas accepté. Utilisez un mobile algérien.",
+    "APPOINTMENT_STARTED": "Ce rendez-vous a commencé. Contactez le médecin.",
+    "MODIFICATION_LOCKED": "Ce médecin n'autorise pas le report. Annulez et réservez un nouveau créneau.",
+    "INVALID_STATE_TRANSITION": "Ce rendez-vous a changé entre-temps. Nous l'avons actualisé.",
+    "LINK_INVALID": "Ce lien est invalide ou a expiré.",
+    "GUEST_SESSION_EXPIRED": "Votre session est terminée. Saisissez un nouveau code pour continuer.",
+    "IDEMPOTENCY_KEY_REUSED": "Cette demande a déjà été envoyée avec d'autres détails. Recommencez.",
+    "RATE_LIMITED": "Trop de requêtes. Patientez puis réessayez.",
+    "VALIDATION_FAILED": "Vérifiez les champs signalés.",
+    "NOT_FOUND": "Nous n'avons pas trouvé ce que vous cherchez.",
+    "NOT_AUTHENTICATED": "Connectez-vous pour continuer.",
+    "FORBIDDEN": "Vous n'avez pas accès à cette page.",
+    "ACCOUNT_SUSPENDED": "Ce compte est suspendu.",
+    "INTERNAL_ERROR": "Un problème est survenu de notre côté. Réessayez.",
+    "network": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
+    "unknown": "Une erreur est survenue. Réessayez.",
+    "mockDown": "Le serveur fictif n'est pas lancé. Dans un autre terminal, exécutez : npm run mock (ou lancez les deux avec : npm run dev:all)."
+  },
+  "fieldErrors": {
+    "REQUIRED": "Ce champ est obligatoire.",
+    "TOO_LONG": "Trop long.",
+    "TOO_SHORT": "Trop court.",
+    "INVALID_FORMAT": "Le format n'est pas correct.",
+    "OUT_OF_RANGE": "Valeur hors limites.",
+    "NOT_ALLOWED": "Cette valeur n'est pas autorisée.",
+    "PHONE_NOT_ACCEPTED": "Ce numéro n'est pas accepté. Utilisez un mobile algérien.",
+    "PHONE_TAKEN": "Ce numéro est déjà utilisé.",
+    "EMAIL_TAKEN": "Cet e-mail est déjà utilisé.",
+    "unknown": "Cette valeur n'est pas valide."
+  },
+  "otp": {
+    "sentTo": "Saisissez le code à 6 chiffres envoyé au",
+    "validFor": "Le code est valable 5 minutes.",
+    "codeLabel": "Code à 6 chiffres",
+    "resendIn": "Renvoyer un code dans {{time}}",
+    "resend": "Renvoyer un code",
+    "changeNumber": "Mauvais numéro ? Modifiez-le",
+    "wrong_one": "Code incorrect. {{count}} essai restant.",
+    "wrong_other": "Code incorrect. {{count}} essais restants.",
+    "expired": "Ce code a expiré. Envoyez-en un nouveau.",
+    "dead": "Trop de codes erronés. Envoyez-en un nouveau.",
+    "hourly": "Trop de codes pour ce numéro. Réessayez dans une heure.",
+    "sending": "Envoi du code…"
+  }
+}
