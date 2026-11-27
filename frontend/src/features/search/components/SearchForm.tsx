@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Alert, Anchor, Autocomplete, Button, Loader, Select, SegmentedControl, Stack, Text } from '@mantine/core';
+import { useDebouncedValue } from '@mantine/hooks';
 import { DatePickerInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { IconSearch } from '@tabler/icons-react';
@@ -49,9 +50,18 @@ export function SearchForm({ initial, initialTerm, onSubmit }: Props) {
     },
   });
 
+  const [debouncedSpecialty] = useDebouncedValue(form.values.specialtyText, 250);
   const wilayas = useWilayas();
   const communes = useCommunes(form.values.wilayaCode || undefined);
-  const suggestions = useSuggestions(form.values.specialtyText);
+  const suggestions = useSuggestions(debouncedSpecialty);
+
+  // If a wilaya code doesn't exist (404), reset the selection
+  useEffect(() => {
+    if (communes.isError && communes.error instanceof Error && communes.error.message === 'WILAYA_NOT_FOUND') {
+      form.setFieldValue('wilayaCode', '');
+      form.setFieldValue('communeCode', '');
+    }
+  }, [communes.isError, communes.error]);
   const terms = useMemo(() => suggestions.data ?? [], [suggestions.data]);
   const showPlace = form.values.visitType !== 'VIDEO';
   const today = todayLocal();
@@ -166,6 +176,7 @@ export function SearchForm({ initial, initialTerm, onSubmit }: Props) {
               data={(communes.data ?? []).map((c) => ({ value: c.code, label: c.label }))}
               value={form.values.communeCode || null}
               onChange={(v) => form.setFieldValue('communeCode', v ?? '')}
+              nothingFoundMessage={t('form.noCommunes', { defaultValue: 'No communes listed for this wilaya' })}
               rightSection={communes.isLoading ? <Loader size="xs" /> : undefined}
             />
           </>

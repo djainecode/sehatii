@@ -7,6 +7,7 @@ import {
   Select,
   Menu,
   Avatar,
+  Anchor,
 } from '@mantine/core';
 import {
   IconLogout,
@@ -190,9 +191,15 @@ export function AppShell() {
 
       {/* Footer */}
       <footer className={classes.footer}>
-        <Text size="xs" c="dimmed" ta="center">
-          © {new Date().getFullYear()} Sehatii. {t('footer.allRightsReserved')}
-        </Text>
+        <Group justify="center" gap="xs">
+          <Text size="xs" c="dimmed">
+            © {new Date().getFullYear()} Sehatii. {t('footer.allRightsReserved')}
+          </Text>
+          <Text size="xs" c="dimmed">•</Text>
+          <Anchor href="mailto:support@sehatii.dz" size="xs" c="dimmed">
+            support@sehatii.dz
+          </Anchor>
+        </Group>
       </footer>
     </div>
   );

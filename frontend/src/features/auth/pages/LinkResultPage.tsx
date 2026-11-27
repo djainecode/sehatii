@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Container, Paper, Title, Text, Button, Stack, Center, Loader } from '@mantine/core';
+import { Container, Paper, Title, Text, Button, Stack, Center, Loader, Anchor } from '@mantine/core';
 import { IconCircleCheck, IconCircleX } from '@tabler/icons-react';
 import { api } from '../../../shared/api/client';
 import { useFragmentToken } from '../../../shared/links/useFragmentToken';
@@ -93,6 +93,10 @@ export function LinkResultPage() {
                 </Title>
                 <Text c="dimmed" ta="center">
                   {tErr('LINK_INVALID', { defaultValue: 'This link is invalid, expired or already used.' })}
+                </Text>
+                <Text size="sm" c="dimmed" ta="center">
+                  Contact support:{' '}
+                  <Anchor href="mailto:support@sehatii.dz">support@sehatii.dz</Anchor>
                 </Text>
                 <Button component={Link} to="/" mt="sm">
                   {t('actions.back')}

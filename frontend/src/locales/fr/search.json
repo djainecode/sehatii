@@ -18,6 +18,7 @@
     "wilayaPlaceholder": "Toutes les wilayas",
     "commune": "Commune",
     "communePlaceholder": "Toutes les communes",
+    "noCommunes": "Aucune commune répertoriée pour cette wilaya",
     "when": "Quand",
     "anyDay": "N'importe quand",
     "today": "Aujourd'hui",

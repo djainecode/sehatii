@@ -18,6 +18,7 @@
     "wilayaPlaceholder": "أي ولاية",
     "commune": "البلدية",
     "communePlaceholder": "أي بلدية",
+    "noCommunes": "لا توجد بلديات مدرجة لهذه الولاية",
     "when": "متى",
     "anyDay": "أي يوم",
     "today": "اليوم",
