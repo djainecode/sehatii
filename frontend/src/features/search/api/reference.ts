@@ -1,94 +1,163 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../../shared/api/client';
-import { unwrap } from '../../../shared/api/errors';
-import { acceptLanguage } from '../../../shared/api/lang';
 import { useTranslation } from 'react-i18next';
 import type { components } from '../../../shared/api/schema';
-import { COMMUNES, SPECIALTIES, WILAYAS, langOf, matchSpecialties, normalize } from '../lib/referenceData';
+import { COMMUNES, SPECIALTIES, WILAYAS, langOf, matchSpecialties } from '../lib/referenceData';
 
-const header = () => ({ 'Accept-Language': acceptLanguage() });
 type Wilaya = components['schemas']['Wilaya'];
 type Commune = components['schemas']['Commune'];
+type Specialty = components['schemas']['Specialty'];
+type SpokenLanguage = components['schemas']['SpokenLanguage'];
 type Term = components['schemas']['TermSuggestion'];
+type SupportContact = components['schemas']['SupportContact'];
 
-/** Never lets a failed call hide the local data. */
-async function attempt<T>(run: () => Promise<T[]>): Promise<{ items: T[]; failed: boolean }> {
-  try {
-    return { items: await run(), failed: false };
-  } catch {
-    return { items: [], failed: true };
-  }
-}
+export type { Wilaya, Commune, Specialty, SpokenLanguage, Term, SupportContact };
 
-const sortBy = <T extends { label: string }>(items: T[], lang: string) => [...items].sort((a, b) => a.label.localeCompare(b.label, lang));
-
+/**
+ * 69 wilayas ordered by code (01 to 69).
+ * Labels follow the Accept-Language header; changing language triggers a refetch.
+ */
 export function useWilayas() {
   const { i18n } = useTranslation('shared');
+  const language = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+
   return useQuery({
-    queryKey: ['reference', 'wilayas', i18n.language],
+    queryKey: ['reference', 'wilayas', language],
     staleTime: 3_600_000,
     queryFn: async (): Promise<Wilaya[]> => {
-      const lang = langOf(i18n.language);
-      const server = await attempt(async () => unwrap(await api.GET('/api/v1/reference/wilayas', { params: { header: header() } })).items);
-      const byCode = new Map<string, Wilaya>(server.items.map((w) => [w.code, w]));
-      // The local labels translate the two demo wilayas; the server's own entries stay for every other code.
-      for (const w of WILAYAS) byCode.set(w.code, { code: w.code, label: w.label[lang], centre: byCode.get(w.code)?.centre ?? w.centre });
-      return sortBy([...byCode.values()], lang);
+      const { data, response } = await api.GET('/api/v1/reference/wilayas', {});
+      if (response.ok && data?.items) {
+        return data.items;
+      }
+      // Fallback for offline demo
+      const lang = langOf(language);
+      return WILAYAS.map((w) => ({
+        code: w.code,
+        label: w.label[lang],
+        centre: w.centre,
+      }));
     },
   });
 }
 
+/**
+ * Communes for a wilaya. Server answers 200 with [] for wilayas without communes.
+ * 404 NOT_FOUND is thrown if the wilaya code is invalid.
+ */
 export function useCommunes(wilayaCode: string | undefined) {
   const { i18n } = useTranslation('shared');
+  const language = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+
   return useQuery({
-    queryKey: ['reference', 'communes', wilayaCode, i18n.language],
+    queryKey: ['reference', 'communes', wilayaCode, language],
     enabled: !!wilayaCode,
     staleTime: 3_600_000,
     queryFn: async (): Promise<Commune[]> => {
-      const lang = langOf(i18n.language);
+      const { data, response } = await api.GET('/api/v1/reference/wilayas/{wilayaCode}/communes', {
+        params: { path: { wilayaCode: wilayaCode! } },
+      });
+      if (response.ok && data?.items) {
+        return data.items;
+      }
+      if (response.status === 404) {
+        throw new Error('WILAYA_NOT_FOUND');
+      }
+      const lang = langOf(language);
       const local = COMMUNES[wilayaCode!] ?? [];
-      const server = await attempt(async () =>
-        unwrap(await api.GET('/api/v1/reference/wilayas/{wilayaCode}/communes', { params: { path: { wilayaCode: wilayaCode! }, header: header() } })).items,
-      );
-      // Only communes of the asked wilaya (the mock answers with the same list for every wilaya).
-      const byCode = new Map<string, Commune>(server.items.filter((c) => c.wilayaCode === wilayaCode && c.code.startsWith(wilayaCode!)).map((c) => [c.code, c]));
-      for (const c of local) byCode.set(c.code, { code: c.code, wilayaCode: c.wilayaCode, label: c.label[lang], centre: byCode.get(c.code)?.centre ?? null });
-      // Any other wilaya: only the server answered, so a failure there is a real error.
-      if (local.length === 0 && server.failed) throw new Error('communes');
-      return sortBy([...byCode.values()], lang);
+      return local.map((c) => ({
+        code: c.code,
+        wilayaCode: c.wilayaCode,
+        label: c.label[lang],
+        centre: null,
+      }));
     },
   });
 }
 
-export function useSpokenLanguages() {
+/**
+ * All active specialties in the platform, ordered alphabetically by label in the request's language.
+ */
+export function useSpecialties() {
   const { i18n } = useTranslation('shared');
+  const language = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+
   return useQuery({
-    queryKey: ['reference', 'languages', i18n.language],
+    queryKey: ['reference', 'specialties', language],
     staleTime: 3_600_000,
-    queryFn: async () => unwrap(await api.GET('/api/v1/reference/languages', { params: { header: header() } })).items,
+    queryFn: async (): Promise<Specialty[]> => {
+      const { data, response } = await api.GET('/api/v1/reference/specialties', {});
+      if (response.ok && data?.items) {
+        return data.items;
+      }
+      const lang = langOf(language);
+      return SPECIALTIES.map((s) => ({
+        code: s.code,
+        label: s.label[lang],
+      }));
+    },
   });
 }
 
-/** Specialties and services typed into SHR-01: the server's suggestions plus Dentistry and General medicine, in the visitor's language. */
+/**
+ * Spoken languages for filtering doctors, ordered by label in the request's language.
+ */
+export function useSpokenLanguages() {
+  const { i18n } = useTranslation('shared');
+  const language = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+
+  return useQuery({
+    queryKey: ['reference', 'languages', language],
+    staleTime: 3_600_000,
+    queryFn: async (): Promise<SpokenLanguage[]> => {
+      const { data, response } = await api.GET('/api/v1/reference/languages', {});
+      if (response.ok && data?.items) {
+        return data.items;
+      }
+      return [];
+    },
+  });
+}
+
+/**
+ * Autocomplete for specialties and services.
+ * Must only be called with at least 2 characters (trimmed) and at most 60 characters.
+ */
 export function useSuggestions(q: string) {
   const { i18n } = useTranslation('shared');
-  const term = q.trim();
+  const language = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+  const term = q.trim().slice(0, 60);
+
   return useQuery({
-    queryKey: ['reference', 'suggestions', term, i18n.language],
+    queryKey: ['reference', 'suggestions', term, language],
     staleTime: 60_000,
+    enabled: term.length >= 2,
     queryFn: async (): Promise<Term[]> => {
-      const lang = langOf(i18n.language);
-      const local = matchSpecialties(term, lang);
-      const server =
-        term.length >= 2
-          ? await attempt(async () => unwrap(await api.GET('/api/v1/reference/suggestions', { params: { query: { q: term }, header: header() } })).items)
-          : { items: [] as Term[], failed: false };
-      const known = new Map(SPECIALTIES.map((s) => [s.code, s.label[lang]]));
-      // Server items keep their code; a known code takes the label in the visitor's language.
-      const translated = server.items.map((t) => (known.has(t.code) ? { ...t, label: known.get(t.code)! } : t));
-      const seen = new Set<string>();
-      return [...translated, ...local].filter((t) => (seen.has(`${t.kind}:${t.code}`) ? false : (seen.add(`${t.kind}:${t.code}`), true)))
-        .filter((t) => !term || normalize(t.label).includes(normalize(term)) || local.some((l) => l.code === t.code));
+      if (term.length < 2) return [];
+      const { data, response } = await api.GET('/api/v1/reference/suggestions', {
+        params: { query: { q: term } },
+      });
+      if (response.ok && data?.items) {
+        return data.items;
+      }
+      const lang = langOf(language);
+      return matchSpecialties(term, lang);
+    },
+  });
+}
+
+/**
+ * Platform support contact email.
+ */
+export function useSupportContact() {
+  return useQuery({
+    queryKey: ['reference', 'support-contact'],
+    staleTime: 3_600_000,
+    queryFn: async (): Promise<SupportContact> => {
+      const { data, response } = await api.GET('/api/v1/reference/support-contact', {});
+      if (response.ok && data) {
+        return data;
+      }
+      return { supportEmail: 'support@sehatii.dz' };
     },
   });
 }

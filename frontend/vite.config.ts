@@ -17,6 +17,7 @@ const REAL_PATHS = [
   '^/api/v1/links/verify-email(\\?.*)?$',
   '^/api/v1/guest/otp/(start|verify)(\\?.*)?$',
   '^/api/v1/dev/sms-messages(\\?.*)?$',
+  '^/api/v1/reference/(wilayas|wilayas/[^/?]+/communes|specialties|languages|suggestions|support-contact)(\\?.*)?$',
 ];
 
 // The real backend: no changes to the request, so it sees the same address as the browser.
