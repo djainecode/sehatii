@@ -14,19 +14,43 @@ interface Props {
   isVerifying: boolean;
   error: string | null;
   attemptsLeft?: number;
+  resendAvailableAt?: string;
+  expiresAt?: string;
 }
 
-export function OtpStep({ phone, onVerify, onResend, isVerifying, error, attemptsLeft = MAX_ATTEMPTS }: Props) {
+export function OtpStep({
+  phone,
+  onVerify,
+  onResend,
+  isVerifying,
+  error,
+  attemptsLeft = MAX_ATTEMPTS,
+  resendAvailableAt,
+}: Props) {
   const { t } = useTranslation('auth');
+  const { t: tErr } = useTranslation('errors');
   const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(''));
-  const [resendTimer, setResendTimer] = useState(RESEND_DELAY);
+
+  const calculateInitialTimer = () => {
+    if (resendAvailableAt) {
+      const ms = new Date(resendAvailableAt).getTime() - Date.now();
+      return Math.max(0, Math.ceil(ms / 1000));
+    }
+    return RESEND_DELAY;
+  };
+
+  const [resendTimer, setResendTimer] = useState(calculateInitialTimer);
   const [resending, setResending] = useState(false);
   const inputsRef = useRef<(HTMLInputElement | null)[]>([]);
+
+  useEffect(() => {
+    setResendTimer(calculateInitialTimer());
+  }, [resendAvailableAt]);
 
   // Countdown timer
   useEffect(() => {
     if (resendTimer <= 0) return;
-    const id = setTimeout(() => setResendTimer((t) => t - 1), 1000);
+    const id = setTimeout(() => setResendTimer((prev) => prev - 1), 1000);
     return () => clearTimeout(id);
   }, [resendTimer]);
 
@@ -66,9 +90,10 @@ export function OtpStep({ phone, onVerify, onResend, isVerifying, error, attempt
 
   const code = digits.join('');
   const isComplete = code.length === OTP_LENGTH;
+  const isDead = error === 'OTP_EXPIRED' || error === 'OTP_ATTEMPTS_EXCEEDED';
 
   const handleSubmit = async () => {
-    if (!isComplete || isVerifying) return;
+    if (!isComplete || isVerifying || isDead) return;
     await onVerify(code);
   };
 
@@ -108,30 +133,33 @@ export function OtpStep({ phone, onVerify, onResend, isVerifying, error, attempt
             aria-label={`${t('otp.title')} ${i + 1}`}
             autoFocus={i === 0}
             autoComplete={i === 0 ? 'one-time-code' : 'off'}
+            disabled={isDead}
           />
         ))}
       </div>
 
       {error && (
         <Text size="sm" c="red" ta="center">
-          {error}
+          {tErr(error as never, { attemptsLeft, defaultValue: tErr('INTERNAL_ERROR') })}
         </Text>
       )}
 
-      {attemptsLeft < MAX_ATTEMPTS && attemptsLeft > 0 && (
+      {!isDead && attemptsLeft < MAX_ATTEMPTS && attemptsLeft > 0 && (
         <Text size="sm" c="orange" ta="center">
           {t('otp.attemptsLeft', { count: attemptsLeft })}
         </Text>
       )}
 
-      <Button
-        fullWidth
-        onClick={handleSubmit}
-        loading={isVerifying}
-        disabled={!isComplete}
-      >
-        {t('otp.submit')}
-      </Button>
+      {!isDead && (
+        <Button
+          fullWidth
+          onClick={handleSubmit}
+          loading={isVerifying}
+          disabled={!isComplete || isDead}
+        >
+          {t('otp.submit')}
+        </Button>
+      )}
 
       <Group justify="center">
         {resendTimer > 0 ? (

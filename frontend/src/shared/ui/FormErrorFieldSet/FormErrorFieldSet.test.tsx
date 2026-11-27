@@ -20,7 +20,7 @@ describe('FormErrorFieldSet (CMP-11)', () => {
         error={{
           code: 'VALIDATION_FAILED',
           fieldErrors: [
-            { field: 'email', code: 'INVALID_EMAIL' },
+            { field: 'email', code: 'INVALID_FORMAT' },
             { field: 'password', code: 'TOO_SHORT' },
           ],
         }}
@@ -29,7 +29,7 @@ describe('FormErrorFieldSet (CMP-11)', () => {
 
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(screen.getAllByText(/email/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Please enter a valid email address/i)).toBeInTheDocument();
+    expect(screen.getByText(/Invalid format/i)).toBeInTheDocument();
   });
 
   it('correctly extracts field errors map', () => {

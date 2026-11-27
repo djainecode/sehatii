@@ -1,6 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { api } from '../../../shared/api/client';
-import type { ApiError } from '../../../shared/ui/FormErrorFieldSet/FormErrorFieldSet';
+import { toApiError, ApiError } from '../../../shared/api/errors';
+
+export type { ApiError };
 
 export interface RegisterInput {
   firstName: string;
@@ -30,8 +32,7 @@ export function useRegister() {
         },
       });
       if (!response.ok || error) {
-        const err = error as ApiError | undefined;
-        throw err ?? { code: 'INTERNAL_ERROR' };
+        throw toApiError(error, response);
       }
       return body!;
     },

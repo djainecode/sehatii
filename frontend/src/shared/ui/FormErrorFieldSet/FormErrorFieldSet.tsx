@@ -1,18 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { Alert, Text, List } from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
+import type { ApiError, FieldError } from '../../api/errors';
 
-export interface FieldError {
-  field: string;
-  code: string;
-  params?: Record<string, unknown>;
-}
-
-export interface ApiError {
-  code: string;
-  fieldErrors?: FieldError[];
-  requestId?: string;
-}
+export type { ApiError, FieldError };
 
 interface Props {
   error: ApiError | null;
@@ -32,7 +23,11 @@ export function FormErrorFieldSet({ error }: Props) {
 
   if (!error) return null;
 
-  const globalMessage = t(error.code as Parameters<typeof t>[0], { defaultValue: t('INTERNAL_ERROR') });
+  const globalMessage = t(error.code as Parameters<typeof t>[0], {
+    ...(error.params ?? {}),
+    requestId: error.requestId,
+    defaultValue: t('INTERNAL_ERROR', { requestId: error.requestId }),
+  });
 
   return (
     <Alert
@@ -47,7 +42,7 @@ export function FormErrorFieldSet({ error }: Props) {
             <List.Item key={i}>
               <Text span fw={500}>{t(`field.${fe.field}` as Parameters<typeof t>[0], { defaultValue: fe.field })}</Text>
               {': '}
-              {t(fe.code as Parameters<typeof t>[0], { defaultValue: fe.code })}
+              {t(fe.code as Parameters<typeof t>[0], { ...(fe.params ?? {}), defaultValue: fe.code })}
             </List.Item>
           ))}
         </List>
