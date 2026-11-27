@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,14 +10,19 @@ import { useRegister, RegisterInput } from '../api/useRegister';
 import { useVerifyRegistrationOtp, useResendRegistrationOtp } from '../api/useOtp';
 import { OtpStep } from '../components/OtpStep';
 import { FormErrorFieldSet } from '../../../shared/ui/FormErrorFieldSet/FormErrorFieldSet';
-import type { ApiError } from '../../../shared/ui/FormErrorFieldSet/FormErrorFieldSet';
+import { useAuthStore } from '../../../app/authStore';
+import { isAlgerianMobile } from '../../../shared/utils/phone';
+import type { ApiError } from '../../../shared/api/errors';
 import classes from './AuthPage.module.css';
 
 type Step = 'form' | 'otp';
 
 export function RegisterPage() {
   const { t, i18n } = useTranslation('auth');
+  const { t: tErr } = useTranslation('errors');
   const navigate = useNavigate();
+  const account = useAuthStore((s) => s.account);
+
   const registerMutation = useRegister();
   const verifyMutation = useVerifyRegistrationOtp();
   const resendMutation = useResendRegistrationOtp();
@@ -25,9 +30,19 @@ export function RegisterPage() {
   const [step, setStep] = useState<Step>('form');
   const [challengeId, setChallengeId] = useState('');
   const [maskedPhone, setMaskedPhone] = useState('');
+  const [expiresAt, setExpiresAt] = useState<string | undefined>(undefined);
+  const [resendAvailableAt, setResendAvailableAt] = useState<string | undefined>(undefined);
   const [registerPayload, setRegisterPayload] = useState<RegisterInput | null>(null);
   const [apiError, setApiError] = useState<ApiError | null>(null);
   const [otpError, setOtpError] = useState<string | null>(null);
+  const [attemptsLeft, setAttemptsLeft] = useState<number | undefined>(undefined);
+
+  // If already logged in, visitors only: redirect home
+  useEffect(() => {
+    if (account) {
+      navigate('/', { replace: true });
+    }
+  }, [account, navigate]);
 
   const form = useForm({
     initialValues: {
@@ -38,10 +53,10 @@ export function RegisterPage() {
       password: '',
     },
     validate: {
-      firstName: (v) => (!v.trim() ? t('register.firstName') + ' required' : null),
-      familyName: (v) => (!v.trim() ? t('register.familyName') + ' required' : null),
-      email: (v) => (!v.includes('@') ? 'Invalid email' : null),
-      phone: (v) => (!v.trim() ? t('register.phone') + ' required' : null),
+      firstName: (v) => (!v.trim() ? tErr('REQUIRED') : null),
+      familyName: (v) => (!v.trim() ? tErr('REQUIRED') : null),
+      email: (v) => (!v.trim() ? tErr('REQUIRED') : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? tErr('INVALID_FORMAT') : null),
+      phone: (v) => (!v.trim() ? tErr('REQUIRED') : !isAlgerianMobile(v) ? tErr('PHONE_NOT_ACCEPTED') : null),
       password: (v) => (v.length < 8 ? t('register.passwordHint') : null),
     },
   });
@@ -56,10 +71,21 @@ export function RegisterPage() {
       const data = await registerMutation.mutateAsync(payload);
       setChallengeId(data.challengeId);
       setMaskedPhone(data.maskedPhone ?? values.phone);
+      setExpiresAt(data.expiresAt);
+      setResendAvailableAt(data.resendAvailableAt);
       setRegisterPayload(payload);
+      setOtpError(null);
+      setAttemptsLeft(undefined);
       setStep('otp');
     } catch (err) {
-      setApiError(err as ApiError);
+      const e = err as ApiError;
+      setApiError(e);
+      if (e.code === 'OTP_RESEND_TOO_SOON' && typeof e.params?.resendAvailableAt === 'string') {
+        setResendAvailableAt(e.params.resendAvailableAt as string);
+        if (typeof e.params?.maskedPhone === 'string') {
+          setMaskedPhone(e.params.maskedPhone as string);
+        }
+      }
     }
   });
 
@@ -71,6 +97,15 @@ export function RegisterPage() {
     } catch (err) {
       const e = err as ApiError;
       setOtpError(e.code ?? 'OTP_INVALID');
+      const left = e.params?.attemptsLeft;
+      if (typeof left === 'number') {
+        setAttemptsLeft(left);
+      }
+      // If email or phone was taken in the meantime, return to form step
+      if (e.code === 'EMAIL_TAKEN' || e.code === 'PHONE_TAKEN') {
+        setStep('form');
+        setApiError(e);
+      }
     }
   };
 
@@ -80,9 +115,16 @@ export function RegisterPage() {
       const data = await resendMutation.mutateAsync(registerPayload);
       setChallengeId(data.challengeId);
       setMaskedPhone(data.maskedPhone ?? registerPayload.phone);
+      setExpiresAt(data.expiresAt);
+      setResendAvailableAt(data.resendAvailableAt);
+      setOtpError(null);
+      setAttemptsLeft(undefined);
     } catch (err) {
       const e = err as ApiError;
       setOtpError(e.code ?? 'OTP_RESEND_TOO_SOON');
+      if (typeof e.params?.resendAvailableAt === 'string') {
+        setResendAvailableAt(e.params.resendAvailableAt as string);
+      }
     }
   };
 
@@ -98,6 +140,9 @@ export function RegisterPage() {
               onResend={handleResend}
               isVerifying={verifyMutation.isPending}
               error={otpError}
+              attemptsLeft={attemptsLeft}
+              resendAvailableAt={resendAvailableAt}
+              expiresAt={expiresAt}
             />
           </Stack>
         </Paper>
@@ -148,7 +193,7 @@ export function RegisterPage() {
               />
               <PasswordInput
                 label={t('register.password')}
-                description={t('register.passwordHint')}
+                placeholder={t('register.passwordHint')}
                 required
                 autoComplete="new-password"
                 {...form.getInputProps('password')}

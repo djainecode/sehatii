@@ -1,5 +1,6 @@
 import createClient from 'openapi-fetch';
 import type { paths } from './schema';
+import i18n from '../i18n/i18n';
 
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -16,12 +17,18 @@ function readCookie(name: string): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+function interfaceLanguage(): 'ar' | 'fr' | 'en' {
+  const lng = (i18n.resolvedLanguage ?? i18n.language ?? 'en').slice(0, 2);
+  return lng === 'ar' || lng === 'fr' ? lng : 'en';
+}
+
 function withCsrf(request: Request): Request {
-  if (SAFE.has(request.method)) return request;
-  const token = readCookie('XSRF-TOKEN') ?? (__USE_MOCK__ ? 'mock' : null);
-  if (!token) return request;
   const headers = new Headers(request.headers);
-  headers.set('X-XSRF-TOKEN', token);
+  headers.set('Accept-Language', interfaceLanguage());
+  if (!SAFE.has(request.method)) {
+    const token = readCookie('XSRF-TOKEN') ?? (__USE_MOCK__ ? 'mock' : null);
+    if (token) headers.set('X-XSRF-TOKEN', token);
+  }
   return new Request(request, { headers });
 }
 

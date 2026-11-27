@@ -1,7 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
 import { api } from '../../../shared/api/client';
 import { useAuthStore } from '../../../app/authStore';
-import type { ApiError } from '../../../shared/ui/FormErrorFieldSet/FormErrorFieldSet';
+import { toApiError, ApiError } from '../../../shared/api/errors';
+
+export type { ApiError };
 
 interface LoginInput {
   login: string;
@@ -17,8 +19,7 @@ export function useLogin() {
         body: data,
       });
       if (!response.ok || error) {
-        const err = error as ApiError | undefined;
-        throw err ?? { code: 'INTERNAL_ERROR' };
+        throw toApiError(error, response);
       }
       return body!;
     },

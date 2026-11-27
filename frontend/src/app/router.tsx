@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider, Outlet, Navigate } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Outlet, Navigate, useLocation } from 'react-router-dom';
 import { AppShell } from '../shared/ui/AppShell/AppShell';
 import { useAuthStore } from './authStore';
 
@@ -12,6 +12,7 @@ import { RegisterPage } from '../features/auth/pages/RegisterPage';
 import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage';
 import { SetPasswordPage } from '../features/auth/pages/SetPasswordPage';
 import { LinkResultPage } from '../features/auth/pages/LinkResultPage';
+import { SimulatedSmsPage } from '../features/notifications/pages/SimulatedSmsPage';
 
 // All other screens — placeholders until Dev 2 / Dev 3 implement them
 import {
@@ -23,15 +24,9 @@ import {
   OfferingEditPage,
   ServicesPage,
   DoctorProfileEditPage,
-  DoctorPoliciesPage,
-  AddAppointmentPage,
-  AdminDashboardPage,
   ApplicationsQueuePage,
   ApplicationReviewPage,
-  DoctorsUsersPage,
   ReferenceDataPage,
-  ServiceCatalogPage,
-  AuditLogPage,
 } from '../features/placeholders';
 
 // Patient side (Dev 2)
@@ -40,13 +35,24 @@ import { patientPublicRoutes, patientOnlyRoutes } from './patientRoutes';
 /** Guard: redirects if not logged in or wrong role */
 function RequireAuth({ role }: { role?: 'PATIENT' | 'DOCTOR' | 'ADMIN' }) {
   const account = useAuthStore((s) => s.account);
-  // The mock server has no login for visitors yet, so the patient screens stay open there.
-  if (!account && !__USE_MOCK__) return <Navigate to="/login" replace />;
-  if (role && account && account.role !== role) return <Navigate to="/" replace />;
+  const location = useLocation();
+
+  // Redirect to login preserving the return path
+  if (!account && !__USE_MOCK__) {
+    const returnTo = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/login?returnTo=${returnTo}`} replace />;
+  }
+
+  if (role && account && account.role !== role) {
+    return <Navigate to="/" replace />;
+  }
+
   return <Outlet />;
 }
 
 export const router = createBrowserRouter([
+  // Development only, outside the app shell (SHR-13)
+  ...(import.meta.env.DEV ? [{ path: '/dev/sms', element: <SimulatedSmsPage /> }] : []),
   {
     element: <AppShell />,
     errorElement: <ServerErrorPage />,
@@ -57,6 +63,7 @@ export const router = createBrowserRouter([
       { path: '/register', element: <RegisterPage /> },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/set-password', element: <SetPasswordPage /> },
+      { path: '/verify-email', element: <LinkResultPage /> },
       { path: '/link/:kind', element: <LinkResultPage /> },
 
       // Patient-only
@@ -72,14 +79,17 @@ export const router = createBrowserRouter([
         element: <RequireAuth role="DOCTOR" />,
         children: [
           { path: '/apply', element: <DoctorApplicationPage /> },
-          { path: '/agenda', element: <AgendaPage /> },
-          { path: '/schedule', element: <ScheduleBuilderPage /> },
-          { path: '/offerings', element: <OfferingsListPage /> },
+          { path: '/doctor/agenda', element: <AgendaPage /> },
+          { path: '/agenda', element: <Navigate to="/doctor/agenda" replace /> },
+          { path: '/doctor/schedule', element: <ScheduleBuilderPage /> },
+          { path: '/schedule', element: <Navigate to="/doctor/schedule" replace /> },
+          { path: '/doctor/offerings', element: <OfferingsListPage /> },
+          { path: '/offerings', element: <Navigate to="/doctor/offerings" replace /> },
+          { path: '/doctor/offerings/:id', element: <OfferingEditPage /> },
           { path: '/offerings/:id/edit', element: <OfferingEditPage /> },
-          { path: '/services', element: <ServicesPage /> },
+          { path: '/doctor/services', element: <ServicesPage /> },
+          { path: '/services', element: <Navigate to="/doctor/services" replace /> },
           { path: '/doctor/profile', element: <DoctorProfileEditPage /> },
-          { path: '/doctor/policies', element: <DoctorPoliciesPage /> },
-          { path: '/agenda/add', element: <AddAppointmentPage /> },
         ],
       },
 
@@ -87,13 +97,10 @@ export const router = createBrowserRouter([
       {
         element: <RequireAuth role="ADMIN" />,
         children: [
-          { path: '/admin', element: <AdminDashboardPage /> },
+          { path: '/admin', element: <Navigate to="/admin/applications" replace /> },
           { path: '/admin/applications', element: <ApplicationsQueuePage /> },
           { path: '/admin/applications/:id', element: <ApplicationReviewPage /> },
-          { path: '/admin/accounts', element: <DoctorsUsersPage /> },
           { path: '/admin/reference', element: <ReferenceDataPage /> },
-          { path: '/admin/catalog', element: <ServiceCatalogPage /> },
-          { path: '/admin/audit', element: <AuditLogPage /> },
         ],
       },
 
@@ -101,7 +108,8 @@ export const router = createBrowserRouter([
       {
         element: <RequireAuth />,
         children: [
-          { path: '/profile', element: <ProfilePage /> },
+          { path: '/settings', element: <ProfilePage /> },
+          { path: '/profile', element: <Navigate to="/settings" replace /> },
         ],
       },
 

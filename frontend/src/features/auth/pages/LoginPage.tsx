@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Container, Paper, Title, Text, TextInput, PasswordInput,
@@ -10,30 +10,43 @@ import { IconInfoCircle } from '@tabler/icons-react';
 import { useLogin } from '../api/useLogin';
 import { FormErrorFieldSet } from '../../../shared/ui/FormErrorFieldSet/FormErrorFieldSet';
 import { useAuthStore } from '../../../app/authStore';
-import type { ApiError } from '../../../shared/ui/FormErrorFieldSet/FormErrorFieldSet';
+import type { ApiError } from '../../../shared/api/errors';
 import classes from './AuthPage.module.css';
 
 export function LoginPage() {
   const { t } = useTranslation('auth');
+  const { t: tErr } = useTranslation('errors');
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const returnTo = searchParams.get('returnTo');
+
   const login = useLogin();
   const sessionExpired = useAuthStore((s) => s.sessionExpired);
   const setSessionExpired = useAuthStore((s) => s.setSessionExpired);
   const account = useAuthStore((s) => s.account);
   const [apiError, setApiError] = useState<ApiError | null>(null);
 
+  const getDestination = (role?: string) => {
+    if (returnTo) return returnTo;
+    if (role === 'DOCTOR') return '/doctor/agenda';
+    if (role === 'ADMIN') return '/admin/applications';
+    return '/';
+  };
+
+  // Redirect if already logged in
+  useEffect(() => {
+    if (account) {
+      navigate(getDestination(account.role), { replace: true });
+    }
+  }, [account]);
+
   const form = useForm({
     initialValues: { login: '', password: '' },
     validate: {
-      login: (v) => (!v.trim() ? t('login.loginField') + ' ' + t('errors.REQUIRED' as never, { ns: 'errors', defaultValue: 'required' }) : null),
-      password: (v) => (!v ? t('login.password') + ' ' + t('errors.REQUIRED' as never, { ns: 'errors', defaultValue: 'required' }) : null),
+      login: (v) => (!v.trim() ? tErr('REQUIRED') : null),
+      password: (v) => (!v ? tErr('REQUIRED') : null),
     },
   });
-
-  // Redirect if already logged in
-  if (account) {
-    navigate(account.role === 'DOCTOR' ? '/agenda' : account.role === 'ADMIN' ? '/admin' : '/', { replace: true });
-  }
 
   const handleSubmit = form.onSubmit(async (values) => {
     setApiError(null);
@@ -41,7 +54,7 @@ export function LoginPage() {
       const data = await login.mutateAsync(values);
       setSessionExpired(false);
       const role = data.account?.role;
-      navigate(role === 'DOCTOR' ? '/agenda' : role === 'ADMIN' ? '/admin' : '/', { replace: true });
+      navigate(getDestination(role), { replace: true });
     } catch (err) {
       setApiError(err as ApiError);
     }

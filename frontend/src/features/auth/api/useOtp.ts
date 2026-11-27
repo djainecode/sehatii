@@ -1,8 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
 import { api, setLoggedIn } from '../../../shared/api/client';
 import { useAuthStore, Account } from '../../../app/authStore';
-import type { ApiError } from '../../../shared/ui/FormErrorFieldSet/FormErrorFieldSet';
+import { toApiError, ApiError } from '../../../shared/api/errors';
 import type { RegisterInput } from './useRegister';
+
+export type { ApiError };
 
 export function useVerifyRegistrationOtp() {
   const setAccount = useAuthStore((s) => s.setAccount);
@@ -13,7 +15,7 @@ export function useVerifyRegistrationOtp() {
         body: { challengeId, code },
       });
       if (!response.ok || error) {
-        throw (error as ApiError | undefined) ?? { code: 'INTERNAL_ERROR' };
+        throw toApiError(error, response);
       }
       return data!;
     },
@@ -44,7 +46,7 @@ export function useResendRegistrationOtp() {
         },
       });
       if (!response.ok || error) {
-        throw (error as ApiError | undefined) ?? { code: 'INTERNAL_ERROR' };
+        throw toApiError(error, response);
       }
       return data!;
     },

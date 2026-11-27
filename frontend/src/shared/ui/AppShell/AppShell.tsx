@@ -7,11 +7,8 @@ import {
   Select,
   Menu,
   Avatar,
-  Anchor,
-  Container,
 } from '@mantine/core';
 import {
-  IconUser,
   IconLogout,
   IconSettings,
   IconCalendar,
@@ -71,6 +68,9 @@ export function AppShell() {
         </div>
       )}
 
+      {/* Email verification banner (CMP-09) */}
+      <EmailVerificationBanner />
+
       {/* Header */}
       <header className={classes.header}>
         <div className={classes.headerInner}>
@@ -113,22 +113,20 @@ export function AppShell() {
                   </Menu.Target>
                   <Menu.Dropdown>
                     {account.role === 'PATIENT' && (
-                      <>
-                        <Menu.Item
-                          leftSection={<IconCalendar size={16} />}
-                          component={Link}
-                          to="/appointments"
-                        >
-                          {t('nav.appointments')}
-                        </Menu.Item>
-                      </>
+                      <Menu.Item
+                        leftSection={<IconCalendar size={16} />}
+                        component={Link}
+                        to="/appointments"
+                      >
+                        {t('nav.appointments')}
+                      </Menu.Item>
                     )}
                     {account.role === 'DOCTOR' && (
                       <>
                         <Menu.Item
                           leftSection={<IconCalendar size={16} />}
                           component={Link}
-                          to="/agenda"
+                          to="/doctor/agenda"
                         >
                           {t('nav.agenda')}
                         </Menu.Item>
@@ -145,22 +143,25 @@ export function AppShell() {
                       <Menu.Item
                         leftSection={<IconLayoutDashboard size={16} />}
                         component={Link}
-                        to="/admin"
+                        to="/admin/applications"
                       >
-                        {t('nav.home')}
+                        {t('nav.home', { defaultValue: 'Applications' })}
                       </Menu.Item>
                     )}
+
                     <Menu.Item
-                      leftSection={<IconUser size={16} />}
+                      leftSection={<IconSettings size={16} />}
                       component={Link}
-                      to="/profile"
+                      to="/settings"
                     >
-                      {t('nav.profile')}
+                      {t('nav.settings')}
                     </Menu.Item>
+
                     <Menu.Divider />
+
                     <Menu.Item
-                      leftSection={<IconLogout size={16} />}
                       color="red"
+                      leftSection={<IconLogout size={16} />}
                       onClick={handleLogout}
                     >
                       {t('nav.logout')}
@@ -170,11 +171,11 @@ export function AppShell() {
               </>
             ) : (
               <Group gap="xs">
-                <Button variant="subtle" size="sm" component={Link} to="/login">
-                  {t('nav.login')}
+                <Button component={Link} to="/login" variant="subtle" size="sm">
+                  {t('auth.login')}
                 </Button>
-                <Button size="sm" component={Link} to="/register">
-                  {t('nav.register')}
+                <Button component={Link} to="/register" size="sm">
+                  {t('auth.register')}
                 </Button>
               </Group>
             )}
@@ -182,32 +183,16 @@ export function AppShell() {
         </div>
       </header>
 
-      {/* Email verification banner */}
-      {account && !account.emailVerified && <EmailVerificationBanner />}
-
-      {/* Page content */}
+      {/* Main content */}
       <main className={classes.main}>
         <Outlet />
       </main>
 
       {/* Footer */}
       <footer className={classes.footer}>
-        <div className={classes.footerInner}>
-          <Text size="xs" c="dimmed">
-            {t('footer.rights', { year: new Date().getFullYear() })}
-          </Text>
-          <div className={classes.footerLinks}>
-            <Anchor size="xs" c="dimmed" component={Link} to="#">
-              {t('footer.terms')}
-            </Anchor>
-            <Anchor size="xs" c="dimmed" component={Link} to="#">
-              {t('footer.privacy')}
-            </Anchor>
-            <Anchor size="xs" c="dimmed" component={Link} to="#">
-              {t('footer.contact')}
-            </Anchor>
-          </div>
-        </div>
+        <Text size="xs" c="dimmed" ta="center">
+          © {new Date().getFullYear()} Sehatii. {t('footer.allRightsReserved')}
+        </Text>
       </footer>
     </div>
   );
