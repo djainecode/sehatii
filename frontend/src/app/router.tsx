@@ -12,7 +12,6 @@ import { SetPasswordPage } from '../features/auth/pages/SetPasswordPage';
 import { LinkResultPage } from '../features/auth/pages/LinkResultPage';
 import { SimulatedSmsPage } from '../features/notifications/pages/SimulatedSmsPage';
 
-import { SearchResultsPage } from '../features/search/pages/SearchResultsPage';
 
 import {
   ProfilePage,
