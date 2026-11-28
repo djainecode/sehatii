@@ -23,7 +23,7 @@ async function attempt<T>(run: () => Promise<T[]>): Promise<{ items: T[]; failed
 const sortBy = <T extends { label: string }>(items: T[], lang: string) => [...items].sort((a, b) => a.label.localeCompare(b.label, lang));
 
 export function useWilayas() {
-  const { i18n } = useTranslation('shared');
+  const { i18n } = useTranslation();
   return useQuery({
     queryKey: ['reference', 'wilayas', i18n.language],
     staleTime: 3_600_000,
@@ -39,7 +39,7 @@ export function useWilayas() {
 }
 
 export function useCommunes(wilayaCode: string | undefined) {
-  const { i18n } = useTranslation('shared');
+  const { i18n } = useTranslation();
   return useQuery({
     queryKey: ['reference', 'communes', wilayaCode, i18n.language],
     enabled: !!wilayaCode,
@@ -61,7 +61,7 @@ export function useCommunes(wilayaCode: string | undefined) {
 }
 
 export function useSpokenLanguages() {
-  const { i18n } = useTranslation('shared');
+  const { i18n } = useTranslation();
   return useQuery({
     queryKey: ['reference', 'languages', i18n.language],
     staleTime: 3_600_000,
@@ -71,7 +71,7 @@ export function useSpokenLanguages() {
 
 /** Specialties and services typed into SHR-01: the server's suggestions plus Dentistry and General medicine, in the visitor's language. */
 export function useSuggestions(q: string) {
-  const { i18n } = useTranslation('shared');
+  const { i18n } = useTranslation();
   const term = q.trim();
   return useQuery({
     queryKey: ['reference', 'suggestions', term, i18n.language],

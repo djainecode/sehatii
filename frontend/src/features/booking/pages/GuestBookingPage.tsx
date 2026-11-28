@@ -9,13 +9,13 @@ import { choiceSearch, readChoice, summaryFromDoctor } from '../lib/summary';
 import { looksLikeAlgerianMobile, maskPhone } from '../lib/phone';
 import { AppointmentSummary } from '../../appointments/components/AppointmentSummary';
 import { PolicyText } from '../../appointments/components/PolicyText';
-import { OtpCodeStep } from '../../../shared/ui/OtpCodeStep';
+import { OtpStep } from '../../../shared/ui/OtpStep';
 import { ErrorNotice } from '../../../shared/ui/ErrorNotice';
 import { applyFieldErrors } from '../../../shared/ui/formErrors';
 import { ApiError } from '../../../shared/api/errors';
 import { useIdempotencyKey } from '../../../shared/lib/idempotency';
-import { useSession } from '../../../shared/hooks/useSession';
-import { NotFoundPage } from '../../errors/NotFoundPage';
+import { useSession } from '../../../app/session';
+import { NotFoundPage } from '../../../shared/ui/SystemPages';
 import { errorMessage } from '../../../shared/lib/errorMessage';
 
 type Values = { firstName: string; familyName: string; phone: string; email: string; patientAddress: string };
@@ -54,16 +54,16 @@ export default function GuestBookingPage() {
     initialValues: { firstName: '', familyName: '', phone: '', email: '', patientAddress: '' },
     transformValues: (v) => ({ ...v, firstName: v.firstName.trim(), familyName: v.familyName.trim(), email: v.email.trim(), patientAddress: v.patientAddress.trim() }),
     validate: {
-      firstName: (v) => (!v.trim() ? t('shared:fieldErrors.REQUIRED') : v.trim().length > 60 ? t('shared:fieldErrors.TOO_LONG') : null),
-      familyName: (v) => (!v.trim() ? t('shared:fieldErrors.REQUIRED') : v.trim().length > 60 ? t('shared:fieldErrors.TOO_LONG') : null),
-      phone: (v) => (!v.trim() ? t('shared:fieldErrors.REQUIRED') : !looksLikeAlgerianMobile(v) ? t('shared:fieldErrors.PHONE_NOT_ACCEPTED') : null),
-      email: (v) => (v.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? t('shared:fieldErrors.INVALID_FORMAT') : v.length > 254 ? t('shared:fieldErrors.TOO_LONG') : null),
-      patientAddress: (v) => (isHome && !v.trim() ? t('form.addressRequired') : v.trim().length > 200 ? t('shared:fieldErrors.TOO_LONG') : null),
+      firstName: (v) => (!v.trim() ? t('common:fieldErrors.REQUIRED') : v.trim().length > 60 ? t('common:fieldErrors.TOO_LONG') : null),
+      familyName: (v) => (!v.trim() ? t('common:fieldErrors.REQUIRED') : v.trim().length > 60 ? t('common:fieldErrors.TOO_LONG') : null),
+      phone: (v) => (!v.trim() ? t('common:fieldErrors.REQUIRED') : !looksLikeAlgerianMobile(v) ? t('common:fieldErrors.PHONE_NOT_ACCEPTED') : null),
+      email: (v) => (v.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? t('common:fieldErrors.INVALID_FORMAT') : v.length > 254 ? t('common:fieldErrors.TOO_LONG') : null),
+      patientAddress: (v) => (isHome && !v.trim() ? t('form.addressRequired') : v.trim().length > 200 ? t('common:fieldErrors.TOO_LONG') : null),
     },
   });
 
   // A visitor who logged in meanwhile continues on PAT-01.
-  if (account?.role === 'PATIENT') return <Navigate to={{ pathname: '/booking/review', search: choiceSearch(choice, { doctor: slug }) }} replace />;
+  if (account?.role === 'PATIENT') return <Navigate to={{ pathname: '/book/review', search: choiceSearch(choice, { doctor: slug }) }} replace />;
   if (!slug || (choice.offeringId == null) || !choice.start) return <Navigate to={slug ? `/doctors/${slug}` : '/'} replace />;
   if (doctor.isError) return doctor.error instanceof ApiError && doctor.error.status === 404 ? <NotFoundPage /> : <Container size="xs" py="xl"><ErrorNotice error={doctor.error} onRetry={() => void doctor.refetch()} /></Container>;
   if (doctor.isLoading || !d) {
@@ -88,7 +88,7 @@ export default function GuestBookingPage() {
         setStep(2);
       },
       onError: (e) => {
-        if (applyFieldErrors(form, e)) return;
+        if (applyFieldErrors(form, e, t)) return;
         // A reload within 60 seconds: the server says a code is already out; carry on at step 2 with its countdown.
         if (e instanceof ApiError && e.code === 'OTP_RESEND_TOO_SOON' && typeof e.params.maskedPhone === 'string') {
           setChallenge({ challengeId: '', maskedPhone: e.params.maskedPhone, resendAvailableAt: String(e.params.resendAvailableAt) });
@@ -116,7 +116,7 @@ export default function GuestBookingPage() {
         otpProof,
       },
       {
-        onSuccess: (res) => navigate(`/booking/confirmation?id=${res.appointment.id}`, { state: { booking: res, phone: maskPhone(form.values.phone) }, replace: true }),
+        onSuccess: (res) => navigate(`/booking/confirmed/${res.appointment.id}`, { state: { booking: res, phone: maskPhone(form.values.phone) }, replace: true }),
         onError: (e) => {
           const code = e instanceof ApiError ? e.code : undefined;
           if (code && BACK_TO_DOCTOR.includes(code)) return backToDoctor(code);
@@ -124,12 +124,12 @@ export default function GuestBookingPage() {
           if (code === 'OTP_PROOF_INVALID') {
             // "Your code expired; we'll send a new one": step 2 again, details kept.
             setProof(null);
-            setBanner(t('shared:errors.OTP_PROOF_INVALID'));
+            setBanner(t('common:errors.OTP_PROOF_INVALID'));
             return sendCodeRef.current();
           }
           if (code === 'VALIDATION_FAILED') {
             // A step 1 field error that arrives later goes back to step 1, other values kept.
-            applyFieldErrors(form, e);
+            applyFieldErrors(form, e, t);
             setStep(1);
           }
         },
@@ -167,7 +167,7 @@ export default function GuestBookingPage() {
         {activeExists && (
           <Card withBorder padding="md" role="alert">
             <Stack gap="xs">
-              <Text fw={600}>{t('shared:errors.GUEST_ACTIVE_APPOINTMENT_EXISTS')}</Text>
+              <Text fw={600}>{t('common:errors.GUEST_ACTIVE_APPOINTMENT_EXISTS')}</Text>
               <Text size="sm">{t('guest.activeExistsBody')}</Text>
               <Button component={Link} to={`/login?returnTo=${loginReturn}`} variant="light" style={{ minHeight: 'var(--touch-target)' }}>
                 {t('guest.haveAccount')}
@@ -216,7 +216,7 @@ export default function GuestBookingPage() {
                   {banner}
                 </Alert>
               )}
-              <OtpCodeStep
+              <OtpStep
                 maskedPhone={form.values.phone.trim() ? maskPhone(form.values.phone) : challenge.maskedPhone}
                 resendAvailableAt={challenge.resendAvailableAt}
                 submitLabel={t('guest.verifyAndBook')}
@@ -234,7 +234,7 @@ export default function GuestBookingPage() {
               />
               {bookingBlocking && (
                 <Alert color="red" role="alert">
-                  {errorMessage(book.error)}
+                  {errorMessage(t, book.error)}
                 </Alert>
               )}
             </Stack>

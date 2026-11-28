@@ -10,9 +10,9 @@ import { choiceSearch, readChoice, type Choice } from '../lib/summary';
 import { DoctorCard } from '../../../shared/ui/DoctorCard';
 import { ErrorNotice } from '../../../shared/ui/ErrorNotice';
 import { DirIcon } from '../../../shared/ui/DirIcon';
-import { NotFoundPage } from '../../errors/NotFoundPage';
+import { NotFoundPage } from '../../../shared/ui/SystemPages';
 import { ApiError } from '../../../shared/api/errors';
-import { useSession } from '../../../shared/hooks/useSession';
+import { useSession } from '../../../app/session';
 
 /** SHR-03: doctor page and booking panel. The chosen time lives in the address so login can return to it. */
 export default function DoctorPage() {
@@ -27,7 +27,7 @@ export default function DoctorPage() {
 
   // Coming back from GST-01 / PAT-01 with a refusal (SLOT_TAKEN ...): say so, with fresh times.
   const cameBack = (location.state as { code?: string } | null)?.code;
-  const [notice, setNotice] = useState<string | null>(cameBack ? t(`shared:errors.${cameBack}`, { defaultValue: '' }) || null : null);
+  const [notice, setNotice] = useState<string | null>(cameBack ? t(`common:errors.${cameBack}`, { defaultValue: '' }) || null : null);
 
   // Robots meta: "index" under exposure (c), "noindex" otherwise.
   useEffect(() => {
@@ -73,7 +73,7 @@ export default function DoctorPage() {
   const phoneOnly = d.booking.mode === 'PHONE_ONLY' || d.card.phoneOnly;
 
   const onContinue = () => {
-    const dest = account?.role === 'PATIENT' ? '/booking/review' : '/booking/guest';
+    const dest = account?.role === 'PATIENT' ? '/book/review' : '/book/guest';
     navigate({ pathname: dest, search: choiceSearch(choice, { doctor: slug }) });
   };
 

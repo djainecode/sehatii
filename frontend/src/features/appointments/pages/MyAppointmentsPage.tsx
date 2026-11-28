@@ -19,7 +19,7 @@ export default function MyAppointmentsPage() {
   const page = Number.isInteger(raw) && raw >= 1 ? raw : 1; // out-of-range values fall back to page 1
   const q = useMyAppointments(page, PAGE_SIZE);
 
-  const place = (a: AppointmentListItem) => `${t(`offeringType.${a.offering.type}`, { ns: 'shared' })} · ${locationLineText(t as never, a.offering.locationLine)}`.replace(/ · $/, '');
+  const place = (a: AppointmentListItem) => `${t(`offeringType.${a.offering.type}`, { ns: 'common' })} · ${locationLineText(t as never, a.offering.locationLine)}`.replace(/ · $/, '');
   const doctor = (a: AppointmentListItem) => (
     <>
       <Name>{a.doctor.firstName}</Name> <Name>{a.doctor.familyName}</Name>

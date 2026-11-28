@@ -38,7 +38,7 @@ type Props = {
 
 /** CMP-04: day strip, time chips (a radio group) and the links. */
 export function SlotPicker({ source, visibleDays, columns = 3, chipsLimit, selectedStart, onSelect, hideStart }: Props) {
-  const { t, i18n } = useTranslation('shared');
+  const { t, i18n } = useTranslation();
   const today = todayLocal();
   const [stripStart, setStripStart] = useState(today);
   const [selectedDate, setSelectedDate] = useState<string | null>(selectedStart ? localDateOf(selectedStart) : null);
@@ -71,6 +71,7 @@ export function SlotPicker({ source, visibleDays, columns = 3, chipsLimit, selec
     setStripStart(today);
     setSelectedDate(selectedStart ? localDateOf(selectedStart) : null);
     setShowAll(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keyBase]);
 
   const slots = useQuery({

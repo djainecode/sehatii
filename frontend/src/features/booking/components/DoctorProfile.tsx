@@ -41,7 +41,7 @@ export function DoctorProfile({ doctor }: { doctor: PublicDoctor }) {
                   <IconMapPin size={18} aria-hidden />
                   <div>
                     <Text size="sm" fw={500}>
-                      {t(`offeringType.${o.type}`, { ns: 'shared' })}
+                      {t(`offeringType.${o.type}`, { ns: 'common' })}
                     </Text>
                     <Text size="sm">
                       {o.address!.line}, {o.address!.commune.label}, {o.address!.wilaya.label}

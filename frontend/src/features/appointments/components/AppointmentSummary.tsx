@@ -19,7 +19,7 @@ export type SummaryData = {
 };
 
 export function AppointmentSummary({ data, withMapLink = false }: { data: SummaryData; withMapLink?: boolean }) {
-  const { t } = useTranslation('shared');
+  const { t } = useTranslation();
   const { doctor, offering, consultationType } = data;
   return (
     <Card withBorder padding="md" aria-label={t('appointments:summary.title')}>

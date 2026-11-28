@@ -10,7 +10,7 @@ import { SlotPicker } from '../../../shared/ui/SlotPicker';
 import { DirIcon } from '../../../shared/ui/DirIcon';
 import { ErrorNotice } from '../../../shared/ui/ErrorNotice';
 import { Ltr } from '../../../shared/ui/Ltr';
-import { NotFoundPage } from '../../errors/NotFoundPage';
+import { NotFoundPage } from '../../../shared/ui/SystemPages';
 import { ApiError } from '../../../shared/api/errors';
 import { useIdempotencyKey } from '../../../shared/lib/idempotency';
 import { useIsWide } from '../../../shared/lib/useIsWide';
@@ -57,7 +57,7 @@ export default function ReschedulePage({ kind }: { kind: Kind }) {
         onError: (e) => {
           const c = e instanceof ApiError ? e.code : undefined;
           if (c === 'SLOT_TAKEN' || c === 'SLOT_NOT_AVAILABLE' || c === 'LEAD_TIME_NOT_MET') {
-            setSlotError(errorMessage(e));
+            setSlotError(errorMessage(t, e));
             setStart(null);
             key.renew();
             void qc.invalidateQueries({ queryKey: ['slots'] });
@@ -93,7 +93,7 @@ export default function ReschedulePage({ kind }: { kind: Kind }) {
         </Title>
 
         {(locked || notBookable) && (
-          <Alert color="red" role="alert" title={notBookable ? t('shared:errors.DOCTOR_NOT_BOOKABLE') : t('shared:errors.MODIFICATION_LOCKED')}>
+          <Alert color="red" role="alert" title={notBookable ? t('common:errors.DOCTOR_NOT_BOOKABLE') : t('common:errors.MODIFICATION_LOCKED')}>
             <Group gap="sm" mt="xs">
               <Button component={Link} to={detail} variant="light">
                 {t('reschedule.back')}

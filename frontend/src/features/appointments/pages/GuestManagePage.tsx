@@ -4,10 +4,10 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAppointment, useGuestManageStart, useGuestManageVerify } from '../api/appointments';
 import { AppointmentDetail } from '../components/AppointmentDetail';
-import { OtpCodeStep } from '../../../shared/ui/OtpCodeStep';
+import { OtpStep } from '../../../shared/ui/OtpStep';
 import { ErrorNotice } from '../../../shared/ui/ErrorNotice';
 import { EmptyState } from '../../../shared/ui/EmptyState';
-import { NotFoundPage } from '../../errors/NotFoundPage';
+import { NotFoundPage } from '../../../shared/ui/SystemPages';
 import { ApiError } from '../../../shared/api/errors';
 
 type GateState = { t?: string; intent?: 'cancel' | 'reschedule'; newManageUrl?: string; openCancel?: boolean } | null;
@@ -26,6 +26,7 @@ function useGateToken() {
   })();
   useEffect(() => {
     if (fromHash) navigate({ pathname: location.pathname }, { replace: true, state: { ...state, ...fromHash } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.hash]);
   return { token: fromHash?.t ?? state?.t, intent: fromHash?.intent ?? state?.intent };
 }
@@ -60,6 +61,7 @@ export function GuestGatePage() {
       sent.current = true;
       send();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   if (!token) {
@@ -73,7 +75,7 @@ export function GuestGatePage() {
     // SHR-09 link-invalid variant (the lead's screen); this is the stand-in.
     return (
       <Container size="xs" py="xl">
-        <EmptyState title={t('gate.invalidTitle')} body={t('shared:errors.LINK_INVALID')} />
+        <EmptyState title={t('gate.invalidTitle')} body={t('common:errors.LINK_INVALID')} />
       </Container>
     );
   }
@@ -91,7 +93,7 @@ export function GuestGatePage() {
                 {t('gate.alreadySent')}
               </Alert>
             )}
-            <OtpCodeStep
+            <OtpStep
               maskedPhone={challenge.maskedPhone}
               resendAvailableAt={challenge.resendAvailableAt}
               submitLabel={t('gate.continue')}
@@ -154,7 +156,7 @@ export default function GuestManagePage() {
     return (
       <Container size="xs" py="xl">
         <Stack gap="md" align="center">
-          <EmptyState title={t('gate.sessionOverTitle')} body={t('shared:errors.GUEST_SESSION_EXPIRED')} />
+          <EmptyState title={t('gate.sessionOverTitle')} body={t('common:errors.GUEST_SESSION_EXPIRED')} />
           <Button onClick={gate} style={{ minHeight: 'var(--touch-target)' }}>
             {t('gate.enterAgain')}
           </Button>
@@ -188,7 +190,7 @@ export default function GuestManagePage() {
                 }}
                 style={{ minHeight: 'var(--touch-target)' }}
               >
-                {copied ? t('shared:actions.copied') : t('shared:actions.copy')}
+                {copied ? t('common:actions.copied') : t('common:actions.copy')}
               </Button>
               <Anchor component="button" type="button" onClick={() => setSavedLink(true)}>
                 {t('gate.iSaved')}

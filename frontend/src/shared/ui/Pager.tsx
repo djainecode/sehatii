@@ -7,7 +7,7 @@ type Props = { page: number; totalPages: number; totalItems: number; onPage: (pa
 
 /** CMP-08's pager: previous, "Page 2 of 7", next, and the total. Previous and next swap in right-to-left. */
 export function Pager({ page, totalPages, totalItems, onPage }: Props) {
-  const { t } = useTranslation('shared');
+  const { t } = useTranslation();
   return (
     <Group justify="space-between" align="center" wrap="wrap">
       <Text size="sm" c="dimmed">

@@ -31,7 +31,7 @@ type Props<T> = {
 
 /** CMP-08: phone shows cards, wide shows a table; same pager, page number lives in the address. */
 export function PaginatedList<T>(p: Props<T>) {
-  const { t } = useTranslation('shared');
+  const { t } = useTranslation();
   const wide = useIsWide();
 
   if (p.isLoading) {
