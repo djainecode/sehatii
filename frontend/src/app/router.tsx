@@ -2,11 +2,9 @@ import { createBrowserRouter, RouterProvider, Outlet, Navigate, useLocation } fr
 import { AppShell } from '../shared/ui/AppShell/AppShell';
 import { useAuthStore } from './authStore';
 
-// Error pages
 import { NotFoundPage } from '../features/errors/NotFoundPage';
 import { ServerErrorPage } from '../features/errors/ServerErrorPage';
 
-// Auth screens (Dev 1)
 import { LoginPage } from '../features/auth/pages/LoginPage';
 import { RegisterPage } from '../features/auth/pages/RegisterPage';
 import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage';
@@ -14,7 +12,7 @@ import { SetPasswordPage } from '../features/auth/pages/SetPasswordPage';
 import { LinkResultPage } from '../features/auth/pages/LinkResultPage';
 import { SimulatedSmsPage } from '../features/notifications/pages/SimulatedSmsPage';
 
-// All other screens — placeholders until Dev 2 / Dev 3 implement them
+
 import {
   ProfilePage,
   DoctorApplicationPage,
@@ -29,7 +27,6 @@ import {
   ReferenceDataPage,
 } from '../features/placeholders';
 
-// Patient side (Dev 2)
 import { patientPublicRoutes, patientOnlyRoutes } from './patientRoutes';
 
 /** Guard: redirects if not logged in or wrong role */
