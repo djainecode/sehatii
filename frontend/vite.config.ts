@@ -21,7 +21,7 @@ const REAL_PATHS = [
 ];
 
 // The real backend: no changes to the request, so it sees the same address as the browser.
-const toReal: ProxyOptions = { target: 'http://localhost:8080', changeOrigin: false };
+const toReal: ProxyOptions = { target:'http://127.0.0.1:8080', changeOrigin: false };
 
 // Prism: it only checks that the session cookies exist, so send dummy ones. MOCK_ROLE and MOCK_PREFER are the
 // review's fix 3 (they act on the calls that go to the mock).
