@@ -14,6 +14,9 @@ const REAL_PATHS = [
   '^/api/v1/guest/otp/(start|verify)(\\?.*)?$',
   '^/api/v1/dev/sms-messages(\\?.*)?$',
   '^/api/v1/reference/(wilayas|wilayas/[^/?]+/communes|specialties|languages|suggestions|support-contact)(\\?.*)?$',
+  '^/api/v1/search/doctors(\\?.*)?$',
+  '^/api/v1/doctors/[^/?]+(\\?.*)?$',
+  '^/api/v1/doctors/[^/?]+/(slots|availability)(\\?.*)?$',
 ];
 
 function isRealPath(url: string | undefined) {
