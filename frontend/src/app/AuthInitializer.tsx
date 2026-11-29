@@ -1,7 +1,7 @@
-import { useEffect, useState, ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useAuthStore, type Account } from './authStore';
 import { Center, Loader } from '@mantine/core';
 import { api, setLoggedIn } from '../shared/api/client';
-import { useAuthStore, Account } from './authStore';
 
 export function AuthInitializer({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);

@@ -55,7 +55,7 @@ export function ResultCard({ result, highlighted, onHighlight }: Props) {
             <Tabs.List grow>
               {inPerson.map((o) => (
                 <Tabs.Tab key={o.id} value={String(o.id)} style={{ minHeight: 'var(--touch-target)' }}>
-                  {o.locationLine.label ?? t(`offeringType.${o.type}`, { ns: 'shared' })}
+                  {o.locationLine.label ?? t(`offeringType.${o.type}`, { ns: 'common' })}
                 </Tabs.Tab>
               ))}
             </Tabs.List>

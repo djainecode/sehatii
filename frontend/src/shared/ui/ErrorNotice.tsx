@@ -8,12 +8,12 @@ type Props = { error: unknown; onRetry?: () => void; title?: string };
 
 /** An error shown from its code, with the request id and a Retry. */
 export function ErrorNotice({ error, onRetry, title }: Props) {
-  const { t } = useTranslation('shared');
+  const { t } = useTranslation();
   const id = requestIdOf(error);
   return (
     <Alert color="red" icon={<IconAlertCircle aria-hidden />} title={title} role="alert">
       <Stack gap="xs">
-        <Text size="sm">{errorMessage(error)}</Text>
+        <Text size="sm">{errorMessage(t, error)}</Text>
         {id && (
           <Text size="xs" c="dimmed">
             {t('requestId', { id: '' })}

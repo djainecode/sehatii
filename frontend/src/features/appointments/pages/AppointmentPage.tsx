@@ -6,7 +6,7 @@ import { useAppointment } from '../api/appointments';
 import { AppointmentDetail } from '../components/AppointmentDetail';
 import { DirIcon } from '../../../shared/ui/DirIcon';
 import { ErrorNotice } from '../../../shared/ui/ErrorNotice';
-import { NotFoundPage } from '../../errors/NotFoundPage';
+import { NotFoundPage } from '../../../shared/ui/SystemPages';
 import { ApiError } from '../../../shared/api/errors';
 
 /** PAT-03: appointment detail. Another patient's appointment is a 404, never a 403. After a cancel the page stays here (W-15). */

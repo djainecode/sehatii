@@ -1,4 +1,5 @@
-import '@testing-library/jest-dom';
+
+import '@testing-library/jest-dom/vitest';
 
 // Polyfill window.matchMedia for Mantine in jsdom
 Object.defineProperty(window, 'matchMedia', {

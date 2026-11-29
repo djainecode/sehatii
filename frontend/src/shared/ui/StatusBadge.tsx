@@ -32,7 +32,7 @@ const MAP: Record<Status, { color: string; icon: ReactNode; variant: 'light' | '
 };
 
 export function StatusBadge({ status }: { status: Status }) {
-  const { t } = useTranslation('shared');
+  const { t } = useTranslation();
   const m = MAP[status];
   return (
     <Badge
@@ -48,7 +48,7 @@ export function StatusBadge({ status }: { status: Status }) {
 
 /** A separate chip, not a status: shown next to Confirmed once the patient used the reminder link. */
 export function AttendanceChip() {
-  const { t } = useTranslation('shared');
+  const { t } = useTranslation();
   return (
     <Badge color="teal" variant="outline" leftSection={<IconCheck size={14} />}>
       {t('status.attendanceConfirmed')}

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 /** W-19: the cancellation and modification policy in plain words, built from the two effective values. */
 export function PolicyText({ windowHours, modificationPolicy }: { windowHours: number; modificationPolicy: 'FREE' | 'LOCKED' }) {
-  const { t } = useTranslation('shared');
+  const { t } = useTranslation();
   return (
     <Stack gap={4}>
       <Text size="sm">{t('appointments:policy.cancel', { n: windowHours })}</Text>

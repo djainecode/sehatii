@@ -1,76 +1,128 @@
 {
-  "appName": "Sehatii",
+  "app": {
+    "name": "Sehatii",
+    "skipToContent": "Skip to content"
+  },
   "nav": {
-    "home": "Home",
-    "appointments": "My Appointments",
-    "agenda": "Agenda",
-    "profile": "Profile",
+    "search": "Search",
+    "myAppointments": "My appointments",
+    "login": "Log in",
+    "register": "Register",
     "settings": "Settings",
     "logout": "Log out",
-    "login": "Log in",
-    "register": "Register"
-  },
-  "language": {
-    "en": "English",
-    "ar": "Arabic",
-    "fr": "French"
-  },
-  "actions": {
-    "save": "Save",
-    "cancel": "Cancel",
-    "confirm": "Confirm",
-    "close": "Close",
-    "back": "Back",
-    "next": "Next",
-    "search": "Search",
-    "submit": "Submit",
-    "retry": "Retry",
-    "resend": "Resend",
-    "edit": "Edit",
-    "delete": "Delete",
-    "continue": "Continue"
-  },
-  "status": {
-    "loading": "Loading...",
-    "empty": "Nothing here yet.",
-    "error": "Something went wrong."
+    "language": "Language",
+    "menu": "Menu"
   },
   "footer": {
-    "rights": "© {{year}} Sehatii. All rights reserved.",
-    "terms": "Terms of Use",
-    "privacy": "Privacy Policy",
+    "practitioner": "Are you a practitioner?",
     "contact": "Contact"
   },
-  "sessionExpired": {
-    "title": "Session expired",
-    "message": "Your session has expired. Please log in again.",
-    "action": "Log in"
+  "actions": {
+    "retry": "Retry",
+    "back": "Back",
+    "close": "Close",
+    "continue": "Continue",
+    "cancel": "Cancel",
+    "copy": "Copy",
+    "copied": "Copied",
+    "previous": "Previous",
+    "next": "Next",
+    "search": "Search"
   },
-  "emailVerification": {
-    "banner": "Your email is not verified. Please check your inbox.",
-    "resend": "Resend verification email",
-    "resendSuccess": "Verification email sent.",
-    "resendError": "Could not resend. Try again later."
+  "pager": {
+    "page": "Page {{page}} of {{total}}",
+    "results": "{{count}} results",
+    "backToFirst": "Go to page 1"
   },
+  "price": "{{amount}} DA",
+  "requestId": "Request ID: {{id}}",
+  "loading": "Loading…",
+  "waitRetry": "Too many requests. Please wait {{seconds}} seconds and try again.",
   "notFound": {
     "title": "Page not found",
-    "message": "The page you are looking for does not exist.",
-    "action": "Go home"
+    "body": "This page does not exist or is no longer available."
   },
-  "serverError": {
-    "title": "Server error",
-    "message": "An unexpected error occurred. Please try again later."
+  "forbidden": {
+    "title": "Not available for your account",
+    "body": "This page is for patients."
   },
-  "notifications": {
-    "title": "Notifications",
-    "empty": "No notifications.",
-    "markAllRead": "Mark all as read"
+  "offeringType": {
+    "CABINET": "In the practice",
+    "CLINIC": "In a clinic",
+    "VIDEO": "Video consultation",
+    "HOME": "Home visit"
   },
-  "smsPanel": {
-    "title": "Simulated SMS (dev only)",
-    "empty": "No SMS messages.",
-    "phone": "Phone",
-    "message": "Message",
-    "sentAt": "Sent at"
+  "location": {
+    "video": "Video consultation"
+  },
+  "status": {
+    "CONFIRMED": "Confirmed",
+    "COMPLETED": "Completed",
+    "NO_SHOW": "No-show",
+    "CANCELLED_BY_PATIENT": "Cancelled by patient",
+    "CANCELLED_BY_DOCTOR": "Cancelled by doctor",
+    "CHECKED_IN": "Checked in",
+    "REQUESTED": "Requested",
+    "HELD": "Held",
+    "REJECTED": "Rejected",
+    "EXPIRED": "Expired",
+    "attendanceConfirmed": "Attendance confirmed"
+  },
+  "errors": {
+    "SLOT_TAKEN": "Someone just took this time. Please choose another one.",
+    "SLOT_NOT_AVAILABLE": "Someone just took this time. Please choose another one.",
+    "LEAD_TIME_NOT_MET": "This time is too soon to book online. Please choose a later time.",
+    "DOCTOR_NOT_BOOKABLE": "This doctor is no longer available online.",
+    "MINIMUM_LEVEL_NOT_MET": "This doctor accepts registered patients only.",
+    "GUEST_ACTIVE_APPOINTMENT_EXISTS": "This phone number already has an active booking.",
+    "OTP_INVALID": "Wrong code.",
+    "OTP_EXPIRED": "This code has expired. Request a new one.",
+    "OTP_ATTEMPTS_EXCEEDED": "Too many wrong codes. Request a new one.",
+    "OTP_RESEND_TOO_SOON": "A code was already sent. Please wait before asking for another.",
+    "OTP_RATE_LIMITED": "Too many codes requested for this number. Try again in an hour.",
+    "OTP_PROOF_INVALID": "Your code expired; we'll send a new one.",
+    "PHONE_NOT_ACCEPTED": "This phone number is not accepted. Use an Algerian mobile number.",
+    "APPOINTMENT_STARTED": "This appointment has started. Contact the doctor.",
+    "MODIFICATION_LOCKED": "This doctor does not allow rescheduling. Cancel and book a new time.",
+    "INVALID_STATE_TRANSITION": "This appointment changed in the meantime. We refreshed it.",
+    "LINK_INVALID": "This link is invalid or has expired.",
+    "GUEST_SESSION_EXPIRED": "Your session is over. Enter a new code to continue.",
+    "IDEMPOTENCY_KEY_REUSED": "This request was already sent with different details. Please start again.",
+    "RATE_LIMITED": "Too many requests. Please wait and try again.",
+    "VALIDATION_FAILED": "Please check the highlighted fields.",
+    "NOT_FOUND": "We could not find what you were looking for.",
+    "NOT_AUTHENTICATED": "Please log in to continue.",
+    "FORBIDDEN": "You do not have access to this page.",
+    "ACCOUNT_SUSPENDED": "This account is suspended.",
+    "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
+    "network": "We could not reach the server. Check your connection and try again.",
+    "unknown": "Something went wrong. Please try again.",
+    "mockDown": "The mock server is not running. In another terminal run: npm run mock (or start both with: npm run dev:all)."
+  },
+  "fieldErrors": {
+    "REQUIRED": "This field is required.",
+    "TOO_LONG": "This is too long.",
+    "TOO_SHORT": "This is too short.",
+    "INVALID_FORMAT": "This is not in the right format.",
+    "OUT_OF_RANGE": "This value is out of range.",
+    "NOT_ALLOWED": "This value is not allowed.",
+    "PHONE_NOT_ACCEPTED": "This phone number is not accepted. Use an Algerian mobile number.",
+    "PHONE_TAKEN": "This phone number is already used.",
+    "EMAIL_TAKEN": "This email is already used.",
+    "unknown": "This value is not valid."
+  },
+  "otp": {
+    "sentTo": "Enter the 6-digit code sent to",
+    "validFor": "The code is valid for 5 minutes.",
+    "codeLabel": "6-digit code",
+    "resendIn": "Send a new code in {{time}}",
+    "resend": "Send a new code",
+    "changeNumber": "Wrong number? Change it",
+    "wrong_one": "Wrong code. {{count}} attempt left.",
+    "wrong_other": "Wrong code. {{count}} attempts left.",
+    "expired": "This code has expired. Send a new one.",
+    "dead": "Too many wrong codes. Send a new one.",
+    "hourly": "Too many codes for this number. Try again in an hour.",
+    "sending": "Sending the code…"
   }
 }

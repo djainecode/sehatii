@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Alert, Anchor, Button, Card, Container, Group, Skeleton, Stack, Text, TextInput, Title } from '@mantine/core';
 import { IconCircleCheck } from '@tabler/icons-react';
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAppointment } from '../../appointments/api/appointments';
 import { AppointmentSummary } from '../../appointments/components/AppointmentSummary';
 import { ErrorNotice } from '../../../shared/ui/ErrorNotice';
 import { Ltr } from '../../../shared/ui/Ltr';
-import { NotFoundPage } from '../../errors/NotFoundPage';
+import { NotFoundPage } from '../../../shared/ui/SystemPages';
 import { ApiError } from '../../../shared/api/errors';
-import { useSession } from '../../../shared/hooks/useSession';
+import { useSession } from '../../../app/session';
 import type { BookingResult, GuestBookingResult } from '../api/booking';
 
 type NavState = { booking?: BookingResult | GuestBookingResult; phone?: string } | null;
@@ -17,8 +17,8 @@ type NavState = { booking?: BookingResult | GuestBookingResult; phone?: string }
 /** SHR-04: addressed by the appointment id. A guest's link is kept in this tab's history entry, never in the address. */
 export default function ConfirmationPage() {
   const { t } = useTranslation('booking');
-  const [sp] = useSearchParams();
-  const id = Number(sp.get('id'));
+  const { appointmentId } = useParams();
+  const id = Number(appointmentId);
   const location = useLocation();
   const navigate = useNavigate();
   const { account, loading } = useSession();
@@ -114,7 +114,7 @@ export default function ConfirmationPage() {
               <Group gap="xs" wrap="nowrap" align="flex-end">
                 <TextInput id="manage-link" readOnly value={link} dir="ltr" style={{ flex: 1 }} aria-label={t('confirmed.manageLink')} onFocus={(e) => e.currentTarget.select()} />
                 <Button onClick={copy} style={{ minHeight: 'var(--touch-target)' }}>
-                  {copied ? t('shared:actions.copied') : t('shared:actions.copy')}
+                  {copied ? t('common:actions.copied') : t('common:actions.copy')}
                 </Button>
               </Group>
               <Text size="sm" c="dimmed">
