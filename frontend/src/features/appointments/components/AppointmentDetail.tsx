@@ -42,7 +42,7 @@ export function AppointmentDetail({ kind, appointment: a, refetch, rescheduleTo,
       if (e.code === 'GUEST_SESSION_EXPIRED') return onGuestSessionExpired?.();
       if (e.code === 'APPOINTMENT_STARTED' || e.code === 'INVALID_STATE_TRANSITION') {
         setSheet(false);
-        setNotice(errorMessage(e));
+        setNotice(errorMessage(t, e));
         refetch();
       }
     }
@@ -50,9 +50,11 @@ export function AppointmentDetail({ kind, appointment: a, refetch, rescheduleTo,
 
   useEffect(() => {
     if (cancel.error) handleActionError(cancel.error);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cancel.error]);
   useEffect(() => {
     if (confirm.error) handleActionError(confirm.error);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [confirm.error]);
 
   const status = a.status;

@@ -10,7 +10,7 @@ import { Ltr } from '../../../shared/ui/Ltr';
 import { PolicyText } from '../../appointments/components/PolicyText';
 import { formatPrice } from '../../../shared/lib/format';
 import { useIsWide } from '../../../shared/lib/useIsWide';
-import { useSession } from '../../../shared/hooks/useSession';
+import { useSession } from '../../../app/session';
 import type { Choice } from '../lib/summary';
 
 type Props = {
@@ -43,6 +43,7 @@ export function BookingPanel({ doctor, slug, choice, onChoice, notice, onContinu
     if (choice.offeringId !== offering.id || (typeRequired && choice.typeId !== typeId)) {
       onChoice({ offeringId: offering.id, typeId, start: choice.offeringId === offering.id ? choice.start : null });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offering?.id, typeId]);
 
   const source = useMemo(() => (offering ? publicSlotSource(slug, offering.id, typeId) : null), [slug, offering, typeId]);
@@ -86,7 +87,7 @@ export function BookingPanel({ doctor, slug, choice, onChoice, notice, onContinu
             <Tabs.List grow>
               {bookable.map((o) => (
                 <Tabs.Tab key={o.id} value={String(o.id)} style={{ minHeight: 'var(--touch-target)' }}>
-                  {t(`offeringType.${o.type}`, { ns: 'shared' })}
+                  {t(`offeringType.${o.type}`, { ns: 'common' })}
                 </Tabs.Tab>
               ))}
             </Tabs.List>

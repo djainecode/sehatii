@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, KeyboardEvent, ClipboardEvent } from 'react';
+import { useRef, useState, useEffect, type KeyboardEvent, type ClipboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Stack, Button, Text, Group } from '@mantine/core';
 import classes from './OtpStep.module.css';

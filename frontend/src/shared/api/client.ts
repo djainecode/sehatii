@@ -6,11 +6,15 @@ const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 // The app sets this when it knows it is logged in (after GET /me or a login) and clears it on logout.
 let loggedIn = false;
-export function setLoggedIn(value: boolean) { loggedIn = value; }
+export function setLoggedIn(value: boolean) {
+  loggedIn = value;
+}
 
-// The app registers what to do when a refresh fails during a session (show the "session expired" banner).
+// The app registers what to do when a refresh fails during a session.
 let onSessionExpired: () => void = () => {};
-export function setOnSessionExpired(handler: () => void) { onSessionExpired = handler; }
+export function setOnSessionExpired(handler: () => void) {
+  onSessionExpired = handler;
+}
 
 function readCookie(name: string): string | null {
   const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
@@ -44,7 +48,9 @@ function refreshOnce(): Promise<boolean> {
     refreshing = fetch(withCsrf(new Request('/api/v1/auth/refresh', { method: 'POST', credentials: 'include' })))
       .then((r) => r.ok)
       .catch(() => false)
-      .finally(() => { refreshing = null; });
+      .finally(() => {
+        refreshing = null;
+      });
   }
   return refreshing;
 }
@@ -66,7 +72,10 @@ async function fetchWithRules(input: Request): Promise<Response> {
   if (!loggedIn && !isStartupMe) return response;
   if ((await codeOf(response)) !== 'NOT_AUTHENTICATED') return response;
   if (!(await refreshOnce())) {
-    if (loggedIn) { loggedIn = false; onSessionExpired(); }
+    if (loggedIn) {
+      loggedIn = false;
+      onSessionExpired();
+    }
     return response;
   }
   response = await fetch(withCsrf(retry));

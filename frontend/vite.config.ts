@@ -1,6 +1,8 @@
 
 /// <reference types="vitest" />
-import { defineConfig, type ProxyOptions } from 'vite';
+
+import { defineConfig } from 'vitest/config';
+import type { ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -19,11 +21,6 @@ const REAL_PATHS = [
   '^/api/v1/doctors/[^/?]+/(slots|availability)(\\?.*)?$',
 ];
 
-function isRealPath(url: string | undefined) {
-  const path = (url ?? '').split('?')[0];
-  return REAL_PATHS.some((pattern) => new RegExp(pattern).test(path));
-}
-
 const toReal: ProxyOptions = {
   target: 'http://127.0.0.1:8080',
   changeOrigin: false,
@@ -36,17 +33,22 @@ const toMock: ProxyOptions = {
     proxy.on('proxyReq', (proxyReq, req) => {
       const dummy = 'SEHATII_AT=mock; SEHATII_RT=mock; SEHATII_GS=mock';
       const existing = proxyReq.getHeader('cookie');
-      proxyReq.setHeader('cookie', existing ? `${existing}; ${dummy}` : dummy);
+
+      proxyReq.setHeader(
+        'cookie',
+        existing ? `${existing}; ${dummy}` : dummy,
+      );
 
       const path = (req.url ?? '').split('?')[0];
-
       const role = process.env.MOCK_ROLE;
+
       if (role && req.method === 'GET' && path === '/api/v1/me') {
         proxyReq.setHeader('Prefer', `example=${role}`);
       }
 
       const preferPath = process.env.MOCK_PREFER_PATH;
       const prefer = process.env.MOCK_PREFER;
+
       if (preferPath && prefer && path === preferPath) {
         proxyReq.setHeader('Prefer', prefer);
       }
@@ -55,11 +57,17 @@ const toMock: ProxyOptions = {
 };
 
 function proxyTable(): Record<string, ProxyOptions> {
-  if (apiTarget === 'real') return { '/api': toReal };
+  if (apiTarget === 'real') {
+    return { '/api': toReal };
+  }
 
   if (apiTarget === 'mixed') {
     const table: Record<string, ProxyOptions> = {};
-    for (const path of REAL_PATHS) table[path] = toReal;
+
+    for (const path of REAL_PATHS) {
+      table[path] = toReal;
+    }
+
     table['/api'] = toMock;
     return table;
   }
@@ -92,7 +100,9 @@ export default defineConfig({
       },
     }),
   ],
-  define: { __USE_MOCK__: JSON.stringify(useMock) },
+  define: {
+    __USE_MOCK__: JSON.stringify(useMock),
+  },
   server: {
     port: 5173,
     strictPort: true,

@@ -21,7 +21,7 @@ export function locationLineText(
 
 /** CMP-05: doctor card. The contact variant (phone-only doctor) has a tel: link and no slots. */
 export function DoctorCard({ doctor, variant = 'list', to }: Props) {
-  const { t } = useTranslation('shared');
+  const { t } = useTranslation();
   const fullName = (
     <>
       <Name>{doctor.firstName}</Name> <Name>{doctor.familyName}</Name>

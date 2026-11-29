@@ -34,7 +34,7 @@ export const patientPublicRoutes: RouteObject[] = [
   { path: '/search', element: page(<SearchPage />) },
   { path: '/doctors/:slug', element: page(<DoctorPage />) },
   { path: '/booking/guest', element: page(<GuestBookingPage />) },
-  { path: '/booking/confirmation', element: page(<ConfirmationPage />) },
+  { path: '/booking/confirmed/:appointmentId', element: page(<ConfirmationPage />) },
   // The guest link is sehatii.app/m#t=<token> (the token never goes in a path).
   { path: '/m', element: page(<GuestGatePage />) },
   { path: '/m/appointments/:id', element: page(<GuestManagePage />) },
@@ -43,7 +43,7 @@ export const patientPublicRoutes: RouteObject[] = [
 
 /** Inside the lead's RequireAuth role="PATIENT". */
 export const patientOnlyRoutes: RouteObject[] = [
-  { path: '/booking/review', element: page(<ReviewPage />) },
+  { path: '/book/review', element: page(<ReviewPage />) },
   { path: '/appointments', element: page(<MyAppointmentsPage />) },
   { path: '/appointments/:id', element: page(<AppointmentPage />) },
   { path: '/appointments/:id/reschedule', element: page(<ReschedulePage kind="patient" />) },

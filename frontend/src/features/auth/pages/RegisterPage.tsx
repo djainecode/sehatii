@@ -6,7 +6,7 @@ import {
   Button, Anchor, Stack, Divider,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { useRegister, RegisterInput } from '../api/useRegister';
+import { useRegister, type RegisterInput } from '../api/useRegister';
 import { useVerifyRegistrationOtp, useResendRegistrationOtp } from '../api/useOtp';
 import { OtpStep } from '../components/OtpStep';
 import { FormErrorFieldSet } from '../../../shared/ui/FormErrorFieldSet/FormErrorFieldSet';

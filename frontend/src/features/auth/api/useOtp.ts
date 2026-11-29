@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { api, setLoggedIn } from '../../../shared/api/client';
-import { useAuthStore, Account } from '../../../app/authStore';
+import { useAuthStore, type Account } from '../../../app/authStore';
 import { toApiError, ApiError } from '../../../shared/api/errors';
 import type { RegisterInput } from './useRegister';
 
