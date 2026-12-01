@@ -8,7 +8,10 @@ import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-/** {@code scheduling.appointment_link} (V005; log 15.4; S5-03, S5-21, S5-24), with its appointment, in plain SQL. */
+/**
+ * {@code scheduling.appointment_link} (V005; log 15.4; S5-03, S5-21, S5-24), with its appointment, in plain SQL.
+ * Slice 7 inserts a guest booking's manage link (EP-111); slice 9 inserts the links IF-11 mints for the messages.
+ */
 @Component
 public class AppointmentLinkStore {
 
@@ -44,6 +47,18 @@ public class AppointmentLinkStore {
         return jdbc.queryForObject("insert into scheduling.appointment_link (appointment_id, kind, token_hash,"
                 + " created_at, updated_at) values (?, 'MANAGE', ?, ?, ?) returning id", Long.class, appointmentId,
                 tokenHash, at, at);
+    }
+
+    /**
+     * A new ATTENDANCE link for the appointment (IF-11, slice 9), expiring at {@code expiresAt}, the appointment's
+     * start (EP-136: it works until the start; V005's {@code appointment_link_expiry_ck} requires an expiry for this
+     * kind); its id.
+     */
+    public long insertAttendance(long appointmentId, byte[] tokenHash, Instant expiresAt, Instant now) {
+        OffsetDateTime at = OffsetDateTime.ofInstant(now, ZoneOffset.UTC);
+        return jdbc.queryForObject("insert into scheduling.appointment_link (appointment_id, kind, token_hash,"
+                + " expires_at, created_at, updated_at) values (?, 'ATTENDANCE', ?, ?, ?, ?) returning id", Long.class,
+                appointmentId, tokenHash, OffsetDateTime.ofInstant(expiresAt, ZoneOffset.UTC), at, at);
     }
 
     private static Instant instant(OffsetDateTime value) {

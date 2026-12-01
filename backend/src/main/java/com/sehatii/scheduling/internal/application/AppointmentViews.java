@@ -110,19 +110,21 @@ public class AppointmentViews {
     }
 
     /**
-     * BR-22 for an account's booking, as S9-32 B reads it: IN_APP always; EMAIL when the doctor allows it and the
-     * patient's choice is on; SMS when both sides allow it and appointment SMS is switched on
-     * ({@link AppointmentSms}, off while cut-list item 7 holds). In the order IN_APP, EMAIL, SMS.
+     * BR-22 for an account's booking, as S9-32 B reads it: IN_APP always; EMAIL when the doctor allows it, the
+     * patient's choice is on and the email is verified (an unverified email receives only the verification email:
+     * log 4.7, notification catalog 1.1 section 1; slice 9's D1 added the verified check); SMS when both sides allow it
+     * and appointment SMS is switched on ({@link AppointmentSms}, off while cut-list item 7 holds). In the order
+     * IN_APP, EMAIL, SMS. Notification's channel rule applies the same conditions when it writes the messages.
      */
     @Transactional(readOnly = true)
     public List<String> channelsForAccount(long doctorId, long accountId) {
         DoctorFacts doctor = practice.doctor(doctorId)
                 .orElseThrow(() -> new IllegalStateException("no doctor " + doctorId));
         ChannelChoices choices = accounts.channelChoices(List.of(accountId)).stream().findFirst()
-                .orElse(new ChannelChoices(accountId, true, true));
+                .orElse(new ChannelChoices(accountId, true, true, false));
         List<String> channels = new ArrayList<>();
         channels.add("IN_APP");
-        if (doctor.allowedEmail() && choices.emailEnabled()) {
+        if (doctor.allowedEmail() && choices.emailEnabled() && choices.emailVerified()) {
             channels.add("EMAIL");
         }
         if (appointmentSms.enabled() && doctor.allowedSms() && choices.smsEnabled()) {

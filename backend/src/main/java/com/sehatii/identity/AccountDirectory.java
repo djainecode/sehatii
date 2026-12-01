@@ -21,9 +21,10 @@ public interface AccountDirectory {
     List<Long> activeAdminIds();
 
     /**
-     * The email and SMS choices of these accounts (S5-26 B: identity owns them; FR-NTF-08), one per account that
-     * exists. An account with no choices row has both on, the default of S5-28 A. In-app has no choice: it's always on
-     * for an account (BR-22).
+     * The email and SMS choices of these accounts (S5-26 B: identity owns them; FR-NTF-08), with whether each email
+     * is verified, one per account that exists. An account with no choices row has both on, the default of S5-28 A.
+     * In-app has no choice: it's always on for an account (BR-22). Scheduling reads it for {@code channelsUsed};
+     * notification for the appointment messages (slice 9).
      */
     List<ChannelChoices> channelChoices(Collection<Long> accountIds);
 }

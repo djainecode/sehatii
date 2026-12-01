@@ -88,6 +88,7 @@ class PatientBookingApiTests extends WebTestBase {
     void t4110_aPatientBooks_201_theAppointmentAsTheyWillSeeIt_andTheChannelsWithoutSms() throws Exception {
         PracticeFixtures.Doctor d = typedDoctor();
         long patient = fixtures.patient();
+        fixtures.verifyEmail(patient);
         book(patient, body(d.offeringIds().getFirst(), d.typeIds().getFirst(), TUESDAY_10, null, UUID.randomUUID()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.appointment.status").value("CONFIRMED"))
@@ -126,9 +127,18 @@ class PatientBookingApiTests extends WebTestBase {
 
         // a patient who turned email off gets in-app only
         long quiet = fixtures.patient();
+        fixtures.verifyEmail(quiet);
         jdbc.update("insert into identity.channel_preference (account_id, email_enabled, sms_enabled) values (?, false,"
                 + " true)", quiet);
         book(quiet, body(d.offeringIds().getFirst(), d.typeIds().getFirst(), TUESDAY_10.plusSeconds(3600), null,
+                UUID.randomUUID()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.channelsUsed", contains("IN_APP")));
+
+        // slice 9's D1: a patient whose email isn't verified gets in-app only, since notification sends an unverified
+        // email nothing but the verification email (log 4.7; notification catalog 1.1, section 1)
+        long unverified = fixtures.patient();
+        book(unverified, body(d.offeringIds().getFirst(), d.typeIds().getFirst(), TUESDAY_10.minusSeconds(3600), null,
                 UUID.randomUUID()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.channelsUsed", contains("IN_APP")));
