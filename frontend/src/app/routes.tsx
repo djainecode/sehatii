@@ -4,6 +4,12 @@ import { createBrowserRouter, Navigate, useSearchParams } from 'react-router-dom
 import { AppFrame } from './AppFrame';
 import { RequirePatient } from './guards';
 import { NotFoundPage } from '../shared/ui/SystemPages';
+import { LoginPage } from '../features/auth/pages/LoginPage';
+import { RegisterPage } from '../features/auth/pages/RegisterPage';
+import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage';
+import { SetPasswordPage } from '../features/auth/pages/SetPasswordPage';
+import { LinkResultPage } from '../features/auth/pages/LinkResultPage';
+import { SimulatedSmsPage } from '../features/notifications/pages/SimulatedSmsPage';
 
 const HomePage = lazy(() => import('../features/search/pages/HomePage'));
 const SearchPage = lazy(() => import('../features/search/pages/SearchPage'));
@@ -48,8 +54,15 @@ export const router = createBrowserRouter([
       { path: '/m', element: lazyEl(<GuestGatePage />) },
       { path: '/m/appointments/:id', element: lazyEl(<GuestManagePage />) },
       { path: '/m/appointments/:id/reschedule', element: lazyEl(<ReschedulePage kind="guest" />) },
-      { path: '/login', element: <Placeholder name="SHR-05 Login (lead)" /> },
-      { path: '/register', element: <Placeholder name="SHR-06 Register (lead)" /> },
+      { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/setup', element: <SetPasswordPage /> },
+      { path: '/reset-password', element: <SetPasswordPage /> },
+      { path: '/verify-email', element: <LinkResultPage /> },
+      ...(import.meta.env.DEV
+  ? [{ path: '/dev/sms', element: <SimulatedSmsPage /> }]
+  : []),
       { path: '/practitioners/apply', element: <Placeholder name="DOC-01 (developer 3)" /> },
       { path: '/home', element: <Navigate to="/" replace /> },
       { path: '*', element: <NotFoundPage /> },
