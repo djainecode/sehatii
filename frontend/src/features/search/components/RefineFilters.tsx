@@ -32,7 +32,6 @@ export function RefineFilters({ params, onChange }: Props) {
         data={[
           { value: 'EARLIEST', label: t('refine.sortEarliest') },
           { value: 'NAME', label: t('refine.sortName') },
-          { value: 'PRICE', label: t('refine.sortPrice') },
         ]}
       />
       <Select

@@ -33,7 +33,7 @@ export const patientPublicRoutes: RouteObject[] = [
   { path: '/', element: page(<HomePage />) },
   { path: '/search', element: page(<SearchPage />) },
   { path: '/doctors/:slug', element: page(<DoctorPage />) },
-  { path: '/booking/guest', element: page(<GuestBookingPage />) },
+  { path: '/book/guest', element: page(<GuestBookingPage />) },
   { path: '/booking/confirmed/:appointmentId', element: page(<ConfirmationPage />) },
   // The guest link is sehatii.app/m#t=<token> (the token never goes in a path).
   { path: '/m', element: page(<GuestGatePage />) },
