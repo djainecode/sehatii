@@ -1,9 +1,19 @@
-import { useState, useEffect } from 'react';
+
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  Container, Paper, Title, Text, TextInput, PasswordInput,
-  Button, Anchor, Stack, Divider, Alert,
+  Container,
+  Paper,
+  Title,
+  Text,
+  TextInput,
+  PasswordInput,
+  Button,
+  Anchor,
+  Stack,
+  Divider,
+  Alert,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconInfoCircle } from '@tabler/icons-react';
@@ -16,32 +26,42 @@ import classes from './AuthPage.module.css';
 export function LoginPage() {
   const { t } = useTranslation('auth');
   const { t: tErr } = useTranslation('errors');
+
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const returnTo = searchParams.get('returnTo');
 
   const login = useLogin();
+
   const sessionExpired = useAuthStore((s) => s.sessionExpired);
   const setSessionExpired = useAuthStore((s) => s.setSessionExpired);
   const account = useAuthStore((s) => s.account);
+
   const [apiError, setApiError] = useState<ApiError | null>(null);
 
-  const getDestination = (role?: string) => {
-    if (returnTo) return returnTo;
-    if (role === 'DOCTOR') return '/doctor/agenda';
-    if (role === 'ADMIN') return '/admin/applications';
-    return '/';
-  };
+  const getDestination = useCallback(
+    (role?: string) => {
+      if (returnTo) return returnTo;
+      if (role === 'DOCTOR') return '/doctor/agenda';
+      if (role === 'ADMIN') return '/admin/applications';
+
+      return '/';
+    },
+    [returnTo],
+  );
 
   // Redirect if already logged in
   useEffect(() => {
     if (account) {
       navigate(getDestination(account.role), { replace: true });
     }
-  }, [account]);
+  }, [account, getDestination, navigate]);
 
   const form = useForm({
-    initialValues: { login: '', password: '' },
+    initialValues: {
+      login: '',
+      password: '',
+    },
     validate: {
       login: (v) => (!v.trim() ? tErr('REQUIRED') : null),
       password: (v) => (!v ? tErr('REQUIRED') : null),
@@ -50,10 +70,14 @@ export function LoginPage() {
 
   const handleSubmit = form.onSubmit(async (values) => {
     setApiError(null);
+
     try {
       const data = await login.mutateAsync(values);
+
       setSessionExpired(false);
+
       const role = data.account?.role;
+
       navigate(getDestination(role), { replace: true });
     } catch (err) {
       setApiError(err as ApiError);
@@ -65,8 +89,13 @@ export function LoginPage() {
       <Paper withBorder shadow="md" p="xl" radius="md">
         <Stack gap="md">
           <div>
-            <Title order={2} ta="center">{t('login.title')}</Title>
-            <Text c="dimmed" size="sm" ta="center" mt={4}>{t('login.subtitle')}</Text>
+            <Title order={2} ta="center">
+              {t('login.title')}
+            </Title>
+
+            <Text c="dimmed" size="sm" ta="center" mt={4}>
+              {t('login.subtitle')}
+            </Text>
           </div>
 
           {sessionExpired && (
@@ -86,12 +115,14 @@ export function LoginPage() {
                 autoComplete="username"
                 {...form.getInputProps('login')}
               />
+
               <PasswordInput
                 label={t('login.password')}
                 required
                 autoComplete="current-password"
                 {...form.getInputProps('password')}
               />
+
               <Anchor
                 component={Link}
                 to="/forgot-password"
@@ -100,7 +131,13 @@ export function LoginPage() {
               >
                 {t('login.forgotPassword')}
               </Anchor>
-              <Button type="submit" fullWidth mt="xs" loading={login.isPending}>
+
+              <Button
+                type="submit"
+                fullWidth
+                mt="xs"
+                loading={login.isPending}
+              >
                 {t('login.submit')}
               </Button>
             </Stack>
