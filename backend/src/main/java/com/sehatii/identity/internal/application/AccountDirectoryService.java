@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * IF-01 {@link AccountDirectory}: slice 1's method, the accounts by id, read at the moment the caller needs them; the
- * doctor seed's, the active admins; and slice 7's, the channel choices.
+ * doctor seed's, the active admins; and slice 7's, the channel choices (with the verified flag since slice 9's D1).
  */
 @Service
 class AccountDirectoryService implements AccountDirectory {
@@ -55,11 +55,13 @@ class AccountDirectoryService implements AccountDirectory {
         // the ids are longs, so they are written into the statement as numbers
         String in = accountIds.stream().map(String::valueOf).distinct().collect(Collectors.joining(", "));
         Map<Long, ChannelChoices> byAccount = new HashMap<>();
-        jdbc.query("select a.id, coalesce(c.email_enabled, true) as email, coalesce(c.sms_enabled, true) as sms"
+        jdbc.query("select a.id, coalesce(c.email_enabled, true) as email, coalesce(c.sms_enabled, true) as sms,"
+                + " a.email_verified_at is not null as verified"
                 + " from identity.account a left join identity.channel_preference c on c.account_id = a.id"
                 + " where a.id in (" + in + ")", rs -> {
                     long id = rs.getLong("id");
-                    byAccount.put(id, new ChannelChoices(id, rs.getBoolean("email"), rs.getBoolean("sms")));
+                    byAccount.put(id, new ChannelChoices(id, rs.getBoolean("email"), rs.getBoolean("sms"),
+                            rs.getBoolean("verified")));
                 });
         return List.copyOf(byAccount.values());
     }

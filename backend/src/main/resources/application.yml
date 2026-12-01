@@ -104,8 +104,8 @@ sehatii:
     log-text: false
   notification:
     # S9-32 B: appointment messages by SMS. Off while cut-list item 7 holds (in-app and email only in slice 9's
-    # first pass); scheduling's channelsUsed and, from slice 9, notification's dispatcher read this one switch. The
-    # OTP's SMS doesn't depend on it.
+    # first pass); scheduling's channelsUsed and notification's channel rule (slice 9) read this one switch, so no
+    # appointment SMS row is written while it's off. The OTP's SMS doesn't depend on it.
     appointment-sms-enabled: false
   mail:
     # The sender of every email (a configuration value; the support address of the platform settings is another
@@ -115,6 +115,11 @@ sehatii:
     # Where the emailed links point (CV-15: https://<host>/verify-email#t=<token>): the frontend's address, not the
     # backend's. The default is the frontend's dev server (Vite, port 5173); set SEHATII_LINKS_BASE_URL elsewhere.
     base-url: ${SEHATII_LINKS_BASE_URL:http://localhost:5173}
+    # The pages the appointment emails link to that carry no token (slice 9 guide 0.1, section 4, item 5): the
+    # frontend's routes, which no frozen document fixes. A registered patient's appointment ({id} is replaced) and
+    # the doctor's agenda. A guest's link is the manage link, /m#t=<token> (CV-15).
+    appointment-path: /appointments/{id}
+    agenda-path: /doctor/agenda
   scheduling:
     # The scheduler foundation (S5-41); false in the test profile, where job tests call the jobs themselves.
     enabled: true

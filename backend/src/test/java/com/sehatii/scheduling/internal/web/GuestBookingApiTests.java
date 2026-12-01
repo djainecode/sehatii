@@ -238,11 +238,13 @@ class GuestBookingApiTests extends WebTestBase {
         assertThat(history.get("from_status")).isNull();
         assertThat(history).containsEntry("to_status", "CONFIRMED").containsEntry("actor_kind", "GUEST");
         assertThat(history.get("actor_account_id")).isNull();
-        // the manage link: stored as the token's hash, no expiry (S5-24)
-        Map<String, Object> link = jdbc.queryForMap("select kind, token_hash, expires_at, revoked_at from"
-                + " scheduling.appointment_link where appointment_id = ?", id);
+        // the manage link: stored as the token's hash, no expiry (S5-24). Since slice 9's D1, NT-01's email to the
+        // guest mints another MANAGE link of its own at its attempt (IF-11, S5-02 B), on another thread, so the
+        // answer's link is found by its hash rather than as the appointment's only link.
+        Map<String, Object> link = jdbc.queryForMap("select kind, appointment_id, expires_at, revoked_at from"
+                + " scheduling.appointment_link where token_hash = ?", (Object) LinkTokens.hashOf(manageToken(result)));
         assertThat(link).containsEntry("kind", "MANAGE");
-        assertThat((byte[]) link.get("token_hash")).isEqualTo(LinkTokens.hashOf(manageToken(result)));
+        assertThat(((Number) link.get("appointment_id")).longValue()).isEqualTo(id);
         assertThat(link.get("expires_at")).isNull();
         assertThat(link.get("revoked_at")).isNull();
         // the proof, consumed by this appointment (CV-11)
@@ -294,10 +296,11 @@ class GuestBookingApiTests extends WebTestBase {
         assertThat(manageToken(again)).as("a fresh token: the first is stored hashed").isNotEqualTo(manageToken(first));
         assertThat(sessions.verify(again.getResponse().getCookie(SessionCookies.GUEST).getValue()))
                 .hasValueSatisfying(s -> assertThat(s.appointmentIds()).containsExactly(id));
-        List<byte[]> hashes = jdbc.queryForList("select token_hash from scheduling.appointment_link where"
-                + " appointment_id = ? and kind = 'MANAGE' order by id", byte[].class, id);
-        assertThat(hashes).hasSize(2);
-        assertThat(hashes.get(1)).isEqualTo(LinkTokens.hashOf(manageToken(again)));
+        // both answers' links are the appointment's MANAGE links (NT-01's email adds its own since slice 9's D1)
+        for (MvcResult answer : List.of(first, again)) {
+            assertThat(count("select count(*) from scheduling.appointment_link where appointment_id = ? and kind ="
+                    + " 'MANAGE' and token_hash = ?", id, LinkTokens.hashOf(manageToken(answer)))).isEqualTo(1);
+        }
         assertThat(count("select count(*) from scheduling.appointment where doctor_id = ?", d.doctorId())).isEqualTo(1);
         assertThat(count("select count(*) from scheduling.appointment_status_history where appointment_id = ?", id))
                 .isEqualTo(1);

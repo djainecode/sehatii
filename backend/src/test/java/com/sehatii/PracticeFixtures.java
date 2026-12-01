@@ -7,6 +7,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -332,6 +333,33 @@ public final class PracticeFixtures {
         return id;
     }
 
+    /**
+     * A CONFIRMED guest appointment of the doctor from {@code start}, on this offering, for a GUEST profile with this
+     * email (or none) and language (since slice 9's D1, for the messages). Its id.
+     */
+    public long guestAppointment(Doctor d, long offeringId, Instant start, int minutes, String email,
+            String language) {
+        int n = SEQUENCE.incrementAndGet();
+        String phone = String.format("+2135597%05d", n % 100_000);
+        long profile = jdbc.queryForObject("insert into identity.patient_profile (kind, first_name, family_name, phone,"
+                + " email, language) values ('GUEST', 'Lina', 'Guest', ?, ?, ?) returning id", Long.class, phone, email,
+                language);
+        profiles.add(profile);
+        long id = jdbc.queryForObject("insert into scheduling.appointment (doctor_id, offering_id,"
+                + " offering_type, duration_minutes, start_at, end_at, status, origin, patient_profile_id, guest_phone,"
+                + " idempotency_key) values (?, ?, 'CABINET', ?, ?, ?, 'CONFIRMED', 'GUEST', ?, ?, gen_random_uuid())"
+                + " returning id", Long.class, d.doctorId(), offeringId, minutes,
+                OffsetDateTime.ofInstant(start, ZoneOffset.UTC),
+                OffsetDateTime.ofInstant(start.plusSeconds(60L * minutes), ZoneOffset.UTC), profile, phone);
+        appointments.add(id);
+        return id;
+    }
+
+    /** The account's email verified (AC-02's column), as after its verification link (since slice 9's D1). */
+    public void verifyEmail(long accountId) {
+        jdbc.update("update identity.account set email_verified_at = now() where id = ?", accountId);
+    }
+
     /** A patient account (role PATIENT) with its OWN profile, as registration writes it; its id. */
     public long patient() {
         long account = accounts.create("PATIENT");
@@ -340,8 +368,21 @@ public final class PracticeFixtures {
         return account;
     }
 
-    /** Deletes the doctors this fixture created, their appointments, history, snapshot and search rows first. */
+    /**
+     * Deletes the doctors this fixture created, their appointments, history, snapshot and search rows first; since
+     * slice 9's D1, also notification's rows about them that {@link WebTestSupport.Accounts#deleteCreated} doesn't
+     * reach: the deliveries to guests' profiles and the doctors' {@code doctor_channels}.
+     */
     public void deleteCreated() {
+        for (Long id : profiles) {
+            jdbc.update("delete from notification.delivery where recipient_kind = 'PROFILE' and recipient_id = ?", id);
+        }
+        for (Doctor d : created) {
+            jdbc.update("delete from notification.delivery where recipient_kind = 'PROFILE' and recipient_id in (select"
+                    + " patient_profile_id from scheduling.appointment where doctor_id = ? and origin = 'GUEST')",
+                    d.doctorId());
+            jdbc.update("delete from notification.doctor_channels where doctor_id = ?", d.doctorId());
+        }
         for (Long id : appointments) {
             jdbc.update("delete from scheduling.appointment_link where appointment_id = ?", id);
             jdbc.update("delete from scheduling.appointment_status_history where appointment_id = ?", id);
@@ -353,13 +394,7 @@ public final class PracticeFixtures {
         }
         profiles.clear();
         for (Doctor d : created) {
-            jdbc.update("delete from scheduling.appointment_status_history where appointment_id in (select id from"
-                    + " scheduling.appointment where doctor_id = ?)", d.doctorId());
-            jdbc.update("delete from scheduling.appointment_link where appointment_id in (select id from"
-                    + " scheduling.appointment where doctor_id = ?)", d.doctorId());
-            jdbc.update("delete from identity.patient_profile where kind = 'GUEST' and id in (select patient_profile_id"
-                    + " from scheduling.appointment where doctor_id = ? and origin = 'GUEST')", d.doctorId());
-            jdbc.update("delete from scheduling.appointment where doctor_id = ?", d.doctorId());
+            deleteAppointmentsOf(d.doctorId());
             jdbc.update("delete from scheduling.doctor_snapshot where doctor_id = ?", d.doctorId());
             jdbc.update("delete from search.doctor_entry where doctor_id = ? or slug = ?", d.doctorId(), d.slug());
             jdbc.update("delete from practitioner.offering_coverage_area where offering_id in (select id from"
@@ -380,5 +415,36 @@ public final class PracticeFixtures {
             jdbc.update("delete from practitioner.file_record where id = ?", file);
         }
         created.clear();
+    }
+
+    /**
+     * The doctor's appointments with their history, links and guest profiles. A guest's NT-01 email mints a MANAGE
+     * link on another thread after the booking commits (IF-11); when that lands between the links' delete and the
+     * appointments', the last delete fails on the link's foreign key. The deletes then run again, a few times at most.
+     */
+    private void deleteAppointmentsOf(long doctorId) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                jdbc.update("delete from scheduling.appointment_status_history where appointment_id in (select id"
+                        + " from scheduling.appointment where doctor_id = ?)", doctorId);
+                jdbc.update("delete from scheduling.appointment_link where appointment_id in (select id from"
+                        + " scheduling.appointment where doctor_id = ?)", doctorId);
+                jdbc.update("delete from identity.patient_profile where kind = 'GUEST' and id in (select"
+                        + " patient_profile_id from scheduling.appointment where doctor_id = ? and origin = 'GUEST')",
+                        doctorId);
+                jdbc.update("delete from scheduling.appointment where doctor_id = ?", doctorId);
+                return;
+            } catch (DataIntegrityViolationException e) {
+                if (attempt == 5) {
+                    throw e;
+                }
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
     }
 }
