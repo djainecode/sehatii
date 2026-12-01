@@ -9,7 +9,8 @@ Sehatii is an online platform for booking medical consultations with private pra
 | `backend/` | Java 21, Spring Boot 4.1, PostgreSQL 17, Flyway, Spring Modulith. Modules: `identity`, `practitioner`, `scheduling`, `search`, `notification`, `directory`, `audit`, and the shared kernel `shared` |
 | `docs/03-api/openapi.yaml` | The API contract (OpenAPI 3.1). The backend is checked against it on every pull request, and the frontend generates its types and its mock server from it. It's a copy: never edit it here. A new version arrives as a pull request that replaces the whole file |
 | `.github/workflows/` | CI on GitHub Actions |
-| `frontend/`, `search-assistant/` | Each comes with its own README when it lands |
+| `frontend/` | React 19, TypeScript, Vite, Mantine UI, TanStack Query, i18next (`ar` RTL, `fr`, `en`). See [frontend/README.md](frontend/README.md) |
+| `search-assistant/` | Comes with its own README when it lands |
 
 ## Before you start
 
@@ -17,6 +18,7 @@ Sehatii is an online platform for booking medical consultations with private pra
 |---|---|---|
 | Git | Git for Windows | `git` from your distribution |
 | JDK 21 | Eclipse Temurin 21 (`winget install EclipseAdoptium.Temurin.21.JDK`) | Temurin 21 or OpenJDK 21 |
+| Node.js | Node.js 20+ (with `npm`) | Node.js 20+ (with `npm`) |
 | Docker | Docker Desktop, running | Docker Engine with the Compose plugin (`docker compose version` must work), and your user in the `docker` group |
 
 **WSL 2 on Windows** works as Linux, with Docker Desktop's WSL integration turned on for your distribution. GitHub refuses passwords over HTTPS, so let Git in WSL use the Windows Git Credential Manager that Git for Windows installed. Depending on your Git for Windows build, it's in `ucrt64/bin` or `mingw64/bin`, so find it first with `ls "/mnt/c/Program Files/Git/"*/bin/git-credential-manager.exe`, then point Git at the path it prints, for example `git config --global credential.helper "/mnt/c/Program\ Files/Git/mingw64/bin/git-credential-manager.exe"`.
@@ -64,6 +66,46 @@ At its first start on an empty database, the dev profile creates an admin accoun
 The dev profile also seeds four test doctors at startup, if they're missing: `doctor.a@test.local` to `doctor.d@test.local`, password `TestPass-2026`, each with an approved profile, offerings, weekly hours and consultation types. Once they exist the seed never changes them, so your edits survive a restart. If one of these emails already belongs to another account (a patient, say), that doctor is skipped with an error in the log and the others are seeded.
 
 Stop the backend with Ctrl+C. `docker compose stop` stops the database and Mailpit and keeps the data. `docker compose down -v` deletes this project's database, and only this project's: the Compose project is called `sehatii-skeleton`. The next start then rebuilds the database from the migrations.
+
+## Run the frontend
+
+Every command runs from `frontend/`.
+
+**1. Install dependencies (first time, or after `package.json` changes):**
+
+```powershell
+cd frontend
+npm ci --legacy-peer-deps
+```
+
+**2. Start the frontend:**
+
+- **Mixed mode (recommended for development)** — routes implemented endpoints (`REAL_PATHS` in `vite.config.ts`) to the Spring Boot backend on `8080`, and everything else to the Prism mock server on `4010`:
+  - **Terminal 1 (Backend):** run the backend as shown above (`.\mvnw.cmd spring-boot:run`).
+  - **Terminal 2 (Mock):**
+    ```powershell
+    cd frontend
+    npx @stoplight/prism-cli@5.14.2 mock ../docs/03-api/openapi.yaml -p 4010
+    ```
+  - **Terminal 3 (Frontend):**
+    ```powershell
+    cd frontend
+    $env:API_TARGET = "mixed"; npm run dev    # Windows PowerShell
+    # API_TARGET=mixed npm run dev            # Linux / macOS
+    ```
+- **Mock-only mode** (no backend needed): run Terminal 2 (Prism) and `npm run dev` in Terminal 3.
+- **Real-only mode:** `$env:API_TARGET = "real"; npm run dev` (requires all endpoints on the backend).
+
+Open **http://localhost:5173** (always use `localhost`, not `127.0.0.1`, so session cookies and emailed links match). The dev-only simulated SMS panel is at **http://localhost:5173/dev/sms**.
+
+**Frontend checks:**
+
+```powershell
+npm run typecheck    # TypeScript check
+npm run lint         # ESLint
+npm test             # Vitest unit tests
+npm run build        # Production build
+```
 
 ## Run the tests
 
