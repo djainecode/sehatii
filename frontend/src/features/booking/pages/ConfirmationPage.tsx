@@ -50,7 +50,7 @@ export default function ConfirmationPage() {
     );
   }
   const a = appt.data;
-  const link = guestResult ? `sehatii.app/m#t=${guestResult.manageUrl.split('#t=')[1] ?? ''}` : null;
+  const link = guestResult ? guestResult.manageUrl : null;
   const channels = booking?.channelsUsed ?? [];
   const emailed = channels.includes('EMAIL');
   const texted = channels.includes('SMS');

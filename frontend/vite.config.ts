@@ -19,6 +19,11 @@ const REAL_PATHS = [
   '^/api/v1/search/doctors(\\?.*)?$',
   '^/api/v1/doctors/[^/?]+(\\?.*)?$',
   '^/api/v1/doctors/[^/?]+/(slots|availability)(\\?.*)?$',
+  '^/api/v1/patient/appointments(/[0-9]+)?(\\?.*)?$',
+  '^/api/v1/guest/appointments(/[0-9]+)?(\\?.*)?$',
+  '^/api/v1/guest/manage/(start|verify)(\\?.*)?$',
+  '^/api/v1/practice/agenda(\\?.*)?$',
+  '^/api/v1/practice/appointments/[0-9]+(\\?.*)?$',
 ];
 
 const toReal: ProxyOptions = {
