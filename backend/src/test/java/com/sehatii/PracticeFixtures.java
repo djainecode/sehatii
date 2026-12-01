@@ -7,6 +7,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -393,13 +394,7 @@ public final class PracticeFixtures {
         }
         profiles.clear();
         for (Doctor d : created) {
-            jdbc.update("delete from scheduling.appointment_status_history where appointment_id in (select id from"
-                    + " scheduling.appointment where doctor_id = ?)", d.doctorId());
-            jdbc.update("delete from scheduling.appointment_link where appointment_id in (select id from"
-                    + " scheduling.appointment where doctor_id = ?)", d.doctorId());
-            jdbc.update("delete from identity.patient_profile where kind = 'GUEST' and id in (select patient_profile_id"
-                    + " from scheduling.appointment where doctor_id = ? and origin = 'GUEST')", d.doctorId());
-            jdbc.update("delete from scheduling.appointment where doctor_id = ?", d.doctorId());
+            deleteAppointmentsOf(d.doctorId());
             jdbc.update("delete from scheduling.doctor_snapshot where doctor_id = ?", d.doctorId());
             jdbc.update("delete from search.doctor_entry where doctor_id = ? or slug = ?", d.doctorId(), d.slug());
             jdbc.update("delete from practitioner.offering_coverage_area where offering_id in (select id from"
@@ -420,5 +415,36 @@ public final class PracticeFixtures {
             jdbc.update("delete from practitioner.file_record where id = ?", file);
         }
         created.clear();
+    }
+
+    /**
+     * The doctor's appointments with their history, links and guest profiles. A guest's NT-01 email mints a MANAGE
+     * link on another thread after the booking commits (IF-11); when that lands between the links' delete and the
+     * appointments', the last delete fails on the link's foreign key. The deletes then run again, a few times at most.
+     */
+    private void deleteAppointmentsOf(long doctorId) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                jdbc.update("delete from scheduling.appointment_status_history where appointment_id in (select id"
+                        + " from scheduling.appointment where doctor_id = ?)", doctorId);
+                jdbc.update("delete from scheduling.appointment_link where appointment_id in (select id from"
+                        + " scheduling.appointment where doctor_id = ?)", doctorId);
+                jdbc.update("delete from identity.patient_profile where kind = 'GUEST' and id in (select"
+                        + " patient_profile_id from scheduling.appointment where doctor_id = ? and origin = 'GUEST')",
+                        doctorId);
+                jdbc.update("delete from scheduling.appointment where doctor_id = ?", doctorId);
+                return;
+            } catch (DataIntegrityViolationException e) {
+                if (attempt == 5) {
+                    throw e;
+                }
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
     }
 }
