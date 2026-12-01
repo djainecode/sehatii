@@ -11,6 +11,9 @@ import { addDaysLocal, todayLocal } from '../../../shared/lib/format';
 import { MAX_HORIZON_DAYS } from '../../../shared/lib/config';
 import type { SearchParams } from '../api/useSearchDoctors';
 import type { components } from '../../../shared/api/schema';
+import { ApiError } from '../../../shared/api/errors';
+
+
 
 type Term = components['schemas']['TermSuggestion'];
 type DateMode = 'any' | 'today' | 'week' | 'pick';
@@ -57,7 +60,7 @@ export function SearchForm({ initial, initialTerm, onSubmit }: Props) {
 
   // If a wilaya code doesn't exist (404), reset the selection
   useEffect(() => {
-    if (communes.isError && communes.error instanceof Error && communes.error.message === 'WILAYA_NOT_FOUND') {
+    if (communes.isError && communes.error instanceof ApiError && communes.error.status === 404) {
       form.setFieldValue('wilayaCode', '');
       form.setFieldValue('communeCode', '');
     }
@@ -86,8 +89,7 @@ export function SearchForm({ initial, initialTerm, onSubmit }: Props) {
       to,
     });
   });
-
-  return (
+ return (
     <form onSubmit={submit} noValidate>
       <Stack gap="md">
         <SegmentedControl
@@ -123,8 +125,7 @@ export function SearchForm({ initial, initialTerm, onSubmit }: Props) {
             const term = terms.find((x) => x.label === label);
             if (term) setPicked({ kind: term.kind, code: term.code, label: term.label });
           }}
-          rightSection={suggestions.isFetching ? <Loader size="xs" /> : null}
-          error={form.errors.specialtyText}
+                    error={form.errors.specialtyText}
           filter={({ options }) => options}
           comboboxProps={{ withinPortal: true }}
         />
@@ -159,24 +160,7 @@ export function SearchForm({ initial, initialTerm, onSubmit }: Props) {
               rightSection={wilayas.isLoading ? <Loader size="xs" /> : undefined}
               required
             />
-            {wilayas.isError && (
-              <Alert color="yellow" p="xs">
-                {t('form.listFailed')}{' '}
-                <Anchor component="button" type="button" onClick={() => void wilayas.refetch()}>
-                  {t('form.retry')}
-                </Anchor>
-              </Alert>
-            )}
-            <Select
-              label={t('form.commune')}
-              placeholder={t('form.communePlaceholder')}
-              searchable
-              clearable
-              disabled={!form.values.wilayaCode}
-              data={(communes.data ?? []).map((c) => ({ value: c.code, label: c.label }))}
-              value={form.values.communeCode || null}
-              onChange={(v) => form.setFieldValue('communeCode', v ?? '')}
-              nothingFoundMessage={t('form.noCommunes', { defaultValue: 'No communes listed for this wilaya' })}
+                          nothingFoundMessage={t('form.noCommunes', { defaultValue: 'No communes listed for this wilaya' })}
               rightSection={communes.isLoading ? <Loader size="xs" /> : undefined}
             />
           </>
