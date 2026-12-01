@@ -5,9 +5,31 @@
  */
 import dayjs from 'dayjs';
 import type { components } from '../api/schema';
-import { COMMUNES, SPECIALTIES, WILAYAS, langOf, type Lang } from '../../features/search/lib/referenceData';
 import { addDaysLocal, todayLocal } from '../lib/format';
 import { MAX_HORIZON_DAYS } from '../lib/config';
+
+type Lang = 'en' | 'ar' | 'fr';
+type L3 = Record<Lang, string>;
+const langOf = (language: string): Lang => (language.startsWith('ar') ? 'ar' : language.startsWith('fr') ? 'fr' : 'en');
+const WILAYAS: { code: string; label: L3; centre: { lat: number; lng: number } }[] = [
+  { code: '16', label: { en: 'Algiers', ar: 'الجزائر', fr: 'Alger' }, centre: { lat: 36.7538, lng: 3.0588 } },
+  { code: '35', label: { en: 'Boumerdès', ar: 'بومرداس', fr: 'Boumerdès' }, centre: { lat: 36.7664, lng: 3.4772 } },
+];
+const SPECIALTIES: { kind: 'SPECIALTY'; code: string; label: L3 }[] = [
+  { kind: 'SPECIALTY', code: 'DENTISTRY', label: { en: 'Dentistry', ar: 'طب الأسنان', fr: 'Dentisterie' } },
+  { kind: 'SPECIALTY', code: 'GENERAL_MEDICINE', label: { en: 'General medicine', ar: 'الطب العام', fr: 'Médecine générale' } },
+];
+const COMMUNES: Record<string, { code: string; wilayaCode: string; label: L3 }[]> = {
+  '16': [
+    { code: '1601', wilayaCode: '16', label: { en: 'Algiers Centre', ar: 'الجزائر الوسطى', fr: 'Alger Centre' } },
+    { code: '1618', wilayaCode: '16', label: { en: 'Kouba', ar: 'القبة', fr: 'Kouba' } },
+    { code: '1628', wilayaCode: '16', label: { en: 'Hydra', ar: 'حيدرة', fr: 'Hydra' } },
+  ],
+  '35': [
+    { code: '3501', wilayaCode: '35', label: { en: 'Boumerdès', ar: 'بومرداس', fr: 'Boumerdès' } },
+    { code: '3502', wilayaCode: '35', label: { en: 'Boudouaou', ar: 'بودواو', fr: 'Boudouaou' } },
+  ],
+};
 
 type Card = components['schemas']['DoctorCard'];
 type SearchResult = components['schemas']['SearchResult'];
