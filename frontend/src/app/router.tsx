@@ -5,6 +5,7 @@ import { useAuthStore } from './authStore';
 
 import { NotFoundPage } from '../features/errors/NotFoundPage';
 import { ServerErrorPage } from '../features/errors/ServerErrorPage';
+import { ForbiddenPage } from '../shared/ui/SystemPages';
 
 import { LoginPage } from '../features/auth/pages/LoginPage';
 import { RegisterPage } from '../features/auth/pages/RegisterPage';
@@ -17,25 +18,19 @@ import {
   ProfilePage,
   DoctorApplicationPage,
   AgendaPage,
-  AddAppointmentPage,
   ScheduleBuilderPage,
   OfferingsListPage,
   OfferingEditPage,
   ServicesPage,
-  DoctorPoliciesPage,
   DoctorProfileEditPage,
-  AdminDashboardPage,
   ApplicationsQueuePage,
   ApplicationReviewPage,
-  DoctorsUsersPage,
   ReferenceDataPage,
-  ServiceCatalogPage,
-  AuditLogPage,
 } from '../features/placeholders';
 
 import { patientPublicRoutes, patientOnlyRoutes } from './patientRoutes';
 
-/** Redirects users who are not logged in or have the wrong role. */
+/** Redirects users who are not logged in or shows ForbiddenPage for wrong role. */
 function RequireAuth({ role }: { role?: 'PATIENT' | 'DOCTOR' | 'ADMIN' }) {
   const account = useAuthStore((s) => s.account);
   const location = useLocation();
@@ -46,7 +41,7 @@ function RequireAuth({ role }: { role?: 'PATIENT' | 'DOCTOR' | 'ADMIN' }) {
   }
 
   if (role && account && account.role !== role) {
-    return <Navigate to="/" replace />;
+    return <ForbiddenPage />;
   }
 
   return <Outlet />;
@@ -66,9 +61,10 @@ export const router = createBrowserRouter([
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
-      { path: '/set-password', element: <SetPasswordPage /> },
+      { path: '/setup', element: <SetPasswordPage /> },
+      { path: '/reset-password', element: <SetPasswordPage /> },
       { path: '/verify-email', element: <LinkResultPage /> },
-      { path: '/link/:kind', element: <LinkResultPage /> },
+      { path: '/practitioners/apply', element: <DoctorApplicationPage /> },
 
       // Patient-only routes
       {
@@ -80,11 +76,8 @@ export const router = createBrowserRouter([
       {
         element: <RequireAuth role="DOCTOR" />,
         children: [
-          { path: '/apply', element: <DoctorApplicationPage /> },
-
           { path: '/doctor/agenda', element: <AgendaPage /> },
           { path: '/agenda', element: <Navigate to="/doctor/agenda" replace /> },
-          { path: '/agenda/add', element: <AddAppointmentPage /> },
 
           { path: '/doctor/schedule', element: <ScheduleBuilderPage /> },
           { path: '/schedule', element: <Navigate to="/doctor/schedule" replace /> },
@@ -93,13 +86,11 @@ export const router = createBrowserRouter([
           { path: '/offerings', element: <Navigate to="/doctor/offerings" replace /> },
 
           { path: '/doctor/offerings/:id', element: <OfferingEditPage /> },
-          { path: '/offerings/:id/edit', element: <OfferingEditPage />,
+          { path: '/offerings/:id/edit', element: <OfferingEditPage /> },
 
-          },
           { path: '/doctor/services', element: <ServicesPage /> },
           { path: '/services', element: <Navigate to="/doctor/services" replace /> },
 
-          { path: '/doctor/policies', element: <DoctorPoliciesPage /> },
           { path: '/doctor/profile', element: <DoctorProfileEditPage /> },
         ],
       },
@@ -108,14 +99,9 @@ export const router = createBrowserRouter([
       {
         element: <RequireAuth role="ADMIN" />,
         children: [
-          { path: '/admin', element: <AdminDashboardPage /> },
-          { path: '/admin/dashboard', element: <AdminDashboardPage /> },
           { path: '/admin/applications', element: <ApplicationsQueuePage /> },
           { path: '/admin/applications/:id', element: <ApplicationReviewPage /> },
-          { path: '/admin/accounts', element: <DoctorsUsersPage /> },
           { path: '/admin/reference', element: <ReferenceDataPage /> },
-          { path: '/admin/catalog', element: <ServiceCatalogPage /> },
-          { path: '/admin/audit', element: <AuditLogPage /> },
         ],
       },
 
