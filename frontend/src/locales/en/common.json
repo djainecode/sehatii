@@ -11,11 +11,14 @@
     "settings": "Settings",
     "logout": "Log out",
     "language": "Language",
-    "menu": "Menu"
+    "menu": "Menu",
+    "agenda": "Agenda",
+    "profile": "Profile"
   },
   "footer": {
     "practitioner": "Are you a practitioner?",
-    "contact": "Contact"
+    "contact": "Contact",
+    "rights": "© {{year}} Sehatii. All rights reserved."
   },
   "actions": {
     "retry": "Retry",
@@ -40,11 +43,13 @@
   "waitRetry": "Too many requests. Please wait {{seconds}} seconds and try again.",
   "notFound": {
     "title": "Page not found",
-    "body": "This page does not exist or is no longer available."
+    "body": "This page does not exist or is no longer available.",
+    "message": "The page you are looking for does not exist.",
+    "action": "Go home"
   },
   "forbidden": {
     "title": "Not available for your account",
-    "body": "This page is for patients."
+    "body": "Your account cannot open this page."
   },
   "offeringType": {
     "CABINET": "In the practice",
@@ -66,7 +71,9 @@
     "HELD": "Held",
     "REJECTED": "Rejected",
     "EXPIRED": "Expired",
-    "attendanceConfirmed": "Attendance confirmed"
+    "attendanceConfirmed": "Attendance confirmed",
+    "loading": "Loading...",
+    "error": "Something went wrong."
   },
   "errors": {
     "SLOT_TAKEN": "Someone just took this time. Please choose another one.",
@@ -124,5 +131,32 @@
     "dead": "Too many wrong codes. Send a new one.",
     "hourly": "Too many codes for this number. Try again in an hour.",
     "sending": "Sending the code…"
+  },
+  "sessionExpired": {
+    "title": "Session expired",
+    "message": "Your session has expired. Please log in again.",
+    "action": "Log in"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "No notifications.",
+    "markAllRead": "Mark all as read"
+  },
+  "emailVerification": {
+    "banner": "Your email is not verified. Please check your inbox.",
+    "resend": "Resend verification email",
+    "resendSuccess": "Verification email sent.",
+    "resendError": "Could not resend. Try again later."
+  },
+  "serverError": {
+    "title": "Server error",
+    "message": "An unexpected error occurred. Please try again later."
+  },
+  "smsPanel": {
+    "title": "Simulated SMS (dev only)",
+    "empty": "No SMS messages.",
+    "phone": "Phone",
+    "message": "Message",
+    "sentAt": "Sent at"
   }
 }

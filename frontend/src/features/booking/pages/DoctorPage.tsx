@@ -73,7 +73,7 @@ export default function DoctorPage() {
   const phoneOnly = d.booking.mode === 'PHONE_ONLY' || d.card.phoneOnly;
 
   const onContinue = () => {
-    const dest = account?.role === 'PATIENT' ? '/book/review' : '/booking/guest';
+    const dest = account?.role === 'PATIENT' ? '/book/review' : '/book/guest';
     navigate({ pathname: dest, search: choiceSearch(choice, { doctor: slug }) });
   };
 

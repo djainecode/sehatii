@@ -1,7 +1,8 @@
-
-import { createBrowserRouter, RouterProvider, Outlet, Navigate, useLocation } from 'react-router-dom';
+import { lazy, Suspense, type ReactElement } from 'react';
+import { Container, Skeleton } from '@mantine/core';
+import { createBrowserRouter, Navigate, Outlet, useLocation, type RouteObject } from 'react-router-dom';
 import { AppShell } from '../shared/ui/AppShell/AppShell';
-import { useAuthStore } from './authStore';
+import { useSession, type Role } from './session';
 
 import { NotFoundPage } from '../features/errors/NotFoundPage';
 import { ServerErrorPage } from '../features/errors/ServerErrorPage';
@@ -28,36 +29,70 @@ import {
   ReferenceDataPage,
 } from '../features/placeholders';
 
-import { patientPublicRoutes, patientOnlyRoutes } from './patientRoutes';
+// Developer 2: the patient side. Pages load on demand.
+const HomePage = lazy(() => import('../features/search/pages/HomePage'));
+const SearchPage = lazy(() => import('../features/search/pages/SearchPage'));
+const DoctorPage = lazy(() => import('../features/booking/pages/DoctorPage'));
+const GuestBookingPage = lazy(() => import('../features/booking/pages/GuestBookingPage'));
+const ReviewPage = lazy(() => import('../features/booking/pages/ReviewPage'));
+const ConfirmationPage = lazy(() => import('../features/booking/pages/ConfirmationPage'));
+const MyAppointmentsPage = lazy(() => import('../features/appointments/pages/MyAppointmentsPage'));
+const AppointmentPage = lazy(() => import('../features/appointments/pages/AppointmentPage'));
+const ReschedulePage = lazy(() => import('../features/appointments/pages/ReschedulePage'));
+const GuestManagePage = lazy(() => import('../features/appointments/pages/GuestManagePage'));
+const GuestGatePage = lazy(() => import('../features/appointments/pages/GuestManagePage').then((m) => ({ default: m.GuestGatePage })));
 
-/** Redirects users who are not logged in or shows ForbiddenPage for wrong role. */
-function RequireAuth({ role }: { role?: 'PATIENT' | 'DOCTOR' | 'ADMIN' }) {
-  const account = useAuthStore((s) => s.account);
-  const location = useLocation();
+const pageSkeleton = (
+  <Container py="xl">
+    <Skeleton height={200} />
+  </Container>
+);
 
-  if (!account && !__USE_MOCK__) {
-    const returnTo = encodeURIComponent(location.pathname + location.search);
-    return <Navigate to={`/login?returnTo=${returnTo}`} replace />;
+const page = (el: ReactElement) => <Suspense fallback={pageSkeleton}>{el}</Suspense>;
+
+/**
+ * Role guard. Not logged in: /login?returnTo=<this page>. Logged in with another role: the 403 page.
+ * Reads the one session source (app/session.tsx).
+ */
+function RequireAuth({ role }: { role?: Role }) {
+  const { account, loading } = useSession();
+  const { pathname, search } = useLocation();
+
+  if (loading) return pageSkeleton;
+
+  if (!account) {
+    // The mock server starts logged out (pick a role with MOCK_ROLE), so the mock lets visitors through.
+    if (__USE_MOCK__) return <Outlet />;
+    return <Navigate to={`/login?returnTo=${encodeURIComponent(pathname + search)}`} replace />;
   }
 
-  if (role && account && account.role !== role) {
-    return <ForbiddenPage />;
-  }
+  if (role && account.role !== role) return <ForbiddenPage />;
 
   return <Outlet />;
 }
 
-export const router = createBrowserRouter([
-  // Development only
+export const routes: RouteObject[] = [
+  // Development only, outside the app shell (SHR-13)
   ...(import.meta.env.DEV ? [{ path: '/dev/sms', element: <SimulatedSmsPage /> }] : []),
 
   {
     element: <AppShell />,
     errorElement: <ServerErrorPage />,
     children: [
-      // Public routes
-      ...patientPublicRoutes,
+      // Public: search, the doctor page, guest booking
+      { path: '/', element: page(<HomePage />) },
+      { path: '/home', element: <Navigate to="/" replace /> },
+      { path: '/search', element: page(<SearchPage />) },
+      { path: '/doctors/:slug', element: page(<DoctorPage />) },
+      { path: '/book/guest', element: page(<GuestBookingPage />) },
+      { path: '/booking/confirmed/:appointmentId', element: page(<ConfirmationPage />) },
 
+      // Guest manage link: sehatii.app/m#t=<token> (the token never goes in a path)
+      { path: '/m', element: page(<GuestGatePage />) },
+      { path: '/m/appointments/:id', element: page(<GuestManagePage />) },
+      { path: '/m/appointments/:id/reschedule', element: page(<ReschedulePage kind="guest" />) },
+
+      // Account screens
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
@@ -66,13 +101,18 @@ export const router = createBrowserRouter([
       { path: '/verify-email', element: <LinkResultPage /> },
       { path: '/practitioners/apply', element: <DoctorApplicationPage /> },
 
-      // Patient-only routes
+      // Patient only
       {
         element: <RequireAuth role="PATIENT" />,
-        children: [...patientOnlyRoutes],
+        children: [
+          { path: '/book/review', element: page(<ReviewPage />) },
+          { path: '/appointments', element: page(<MyAppointmentsPage />) },
+          { path: '/appointments/:id', element: page(<AppointmentPage />) },
+          { path: '/appointments/:id/reschedule', element: page(<ReschedulePage kind="patient" />) },
+        ],
       },
 
-      // Doctor-only routes
+      // Doctor only
       {
         element: <RequireAuth role="DOCTOR" />,
         children: [
@@ -95,7 +135,7 @@ export const router = createBrowserRouter([
         ],
       },
 
-      // Admin-only routes
+      // Admin only
       {
         element: <RequireAuth role="ADMIN" />,
         children: [
@@ -105,7 +145,7 @@ export const router = createBrowserRouter([
         ],
       },
 
-      // Shared authenticated routes
+      // Any logged-in account
       {
         element: <RequireAuth />,
         children: [
@@ -118,8 +158,6 @@ export const router = createBrowserRouter([
       { path: '*', element: <NotFoundPage /> },
     ],
   },
-]);
+];
 
-export function AppRouter() {
-  return <RouterProvider router={router} />;
-}
+export const router = createBrowserRouter(routes);

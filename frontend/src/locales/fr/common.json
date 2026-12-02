@@ -11,11 +11,14 @@
     "settings": "Paramètres",
     "logout": "Se déconnecter",
     "language": "Langue",
-    "menu": "Menu"
+    "menu": "Menu",
+    "agenda": "Agenda",
+    "profile": "Profil"
   },
   "footer": {
     "practitioner": "Vous êtes praticien ?",
-    "contact": "Contact"
+    "contact": "Contact",
+    "rights": "© {{year}} Sehatii. Tous droits réservés."
   },
   "actions": {
     "retry": "Réessayer",
@@ -40,11 +43,13 @@
   "waitRetry": "Trop de requêtes. Patientez {{seconds}} secondes puis réessayez.",
   "notFound": {
     "title": "Page introuvable",
-    "body": "Cette page n'existe pas ou n'est plus disponible."
+    "body": "Cette page n'existe pas ou n'est plus disponible.",
+    "message": "La page que vous recherchez n'existe pas.",
+    "action": "Retour à l'accueil"
   },
   "forbidden": {
     "title": "Non disponible pour votre compte",
-    "body": "Cette page est réservée aux patients."
+    "body": "Votre compte ne permet pas d'ouvrir cette page."
   },
   "offeringType": {
     "CABINET": "Au cabinet",
@@ -66,7 +71,9 @@
     "HELD": "Réservé",
     "REJECTED": "Refusé",
     "EXPIRED": "Expiré",
-    "attendanceConfirmed": "Présence confirmée"
+    "attendanceConfirmed": "Présence confirmée",
+    "loading": "Chargement...",
+    "error": "Une erreur s'est produite."
   },
   "errors": {
     "SLOT_TAKEN": "Quelqu'un vient de prendre ce créneau. Choisissez-en un autre.",
@@ -124,5 +131,32 @@
     "dead": "Trop de codes erronés. Envoyez-en un nouveau.",
     "hourly": "Trop de codes pour ce numéro. Réessayez dans une heure.",
     "sending": "Envoi du code…"
+  },
+  "sessionExpired": {
+    "title": "Session expirée",
+    "message": "Votre session a expiré. Veuillez vous reconnecter.",
+    "action": "Se connecter"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "Aucune notification.",
+    "markAllRead": "Tout marquer comme lu"
+  },
+  "emailVerification": {
+    "banner": "Votre email n'est pas vérifié. Veuillez consulter votre boîte de réception.",
+    "resend": "Renvoyer l'email de vérification",
+    "resendSuccess": "Email de vérification envoyé.",
+    "resendError": "Impossible d'envoyer. Réessayez plus tard."
+  },
+  "serverError": {
+    "title": "Erreur serveur",
+    "message": "Une erreur inattendue s'est produite. Veuillez réessayer plus tard."
+  },
+  "smsPanel": {
+    "title": "SMS simulés (dev uniquement)",
+    "empty": "Aucun SMS.",
+    "phone": "Téléphone",
+    "message": "Message",
+    "sentAt": "Envoyé le"
   }
 }

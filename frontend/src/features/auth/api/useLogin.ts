@@ -1,6 +1,6 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../shared/api/client';
-import { useAuthStore } from '../../../app/authStore';
+import { ME_KEY } from '../../../app/session';
 import { toApiError, ApiError } from '../../../shared/api/errors';
 
 export type { ApiError };
@@ -11,7 +11,7 @@ interface LoginInput {
 }
 
 export function useLogin() {
-  const setAccount = useAuthStore((s) => s.setAccount);
+  const qc = useQueryClient();
 
   return useMutation({
     mutationFn: async (data: LoginInput) => {
@@ -23,10 +23,7 @@ export function useLogin() {
       }
       return body!;
     },
-    onSuccess: (data) => {
-      if (data.authenticated && data.account) {
-        setAccount(data.account as Parameters<typeof setAccount>[0]);
-      }
-    },
+    // GET /me again; mutateAsync resolves once the session has the new account.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ME_KEY }),
   });
 }
