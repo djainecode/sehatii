@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Writes one appointment message to its recipients (SQ-11's handler, shared by the listeners of EV-13, EV-14 and
- * EV-15 since slice 9's D2; notification catalog 1.1, section 2):
+ * EV-15 since slice 9's D2, and EV-18 since D3; notification catalog 1.1, section 2):
  * <ol>
  *   <li>IF-10's facts of the appointment the message is about; the doctor's allowed channels from notification's own
  *       copy ({@link DoctorChannels}).</li>
@@ -39,8 +39,10 @@ import org.springframework.stereotype.Component;
  *   <li>The in-app rows first (FR-NTF-08), then a delivery row per other channel (DV-01), each with the appointment's
  *       id only (S5-02 B, rule N-3), then each new row's first attempt ({@link DeliveryAttempts}).</li>
  * </ol>
- * Every row's source key is {@code <event>:a<appointment>:<recipient>:<message>} (log 9.6), so a redelivered event
- * writes and attempts nothing again: JB-01 takes any row left due. An appointment, an account or a doctor that no
+ * Every row's source key is {@code <event>:a<appointment>:<recipient>:<message>} (log 9.6), with a reminder's kind
+ * after the appointment ({@code EV-18:a1042:24h:prof311:NT-07}, slice 9 guide 0.1, section 4, item 3), so a
+ * redelivered event writes and attempts nothing again: JB-01 takes any row left due. The kind is also kept in the
+ * delivery row's {@code params}, for the attempts. An appointment, an account or a doctor that no
  * longer exists gets nothing. It opens no transaction: each row commits on its own, and no transaction is held while
  * an email goes.
  */
@@ -88,11 +90,21 @@ public class AppointmentNotices {
 
     /** The source key of one message: {@code <event>:a<appointment>:<recipient>:<message>} (log 9.6). */
     static String sourceKey(String source, long appointmentId, String recipient, String message) {
-        return source + ":a" + appointmentId + ":" + recipient + ":" + message;
+        return sourceKey(source, appointmentId, null, recipient, message);
+    }
+
+    /** The same, with a reminder's kind after the appointment when it has one (NT-07). */
+    static String sourceKey(String source, long appointmentId, String kind, String recipient, String message) {
+        return source + ":a" + appointmentId + (kind == null ? "" : ":" + kind) + ":" + recipient + ":" + message;
     }
 
     /** The notice about this appointment, to the sides it names. */
     public void send(Notice notice, long appointmentId) {
+        send(notice, appointmentId, null);
+    }
+
+    /** The same, for a reminder of this kind ({@code 24h} or {@code 2h}; null for any other message). */
+    public void send(Notice notice, long appointmentId, String kind) {
         Optional<AppointmentMessageFacts> found = facts.facts(appointmentId);
         if (found.isEmpty()) {
             log.info("{} for appointment {}: no such appointment now; nothing to send", notice.source(),
@@ -109,18 +121,18 @@ public class AppointmentNotices {
         Instant now = clock.now();
         List<Long> written = new ArrayList<>();
         if (notice.patientTemplate() != null) {
-            toPatient(notice, f, allowed.get(), now, written);
+            toPatient(notice, f, allowed.get(), kind, now, written);
         }
         if (notice.doctorTemplate() != null) {
-            toDoctor(notice, f, now, written);
+            toDoctor(notice, f, kind, now, written);
         }
         for (Long id : written) {
             attempts.attempt(id);
         }
     }
 
-    private void toPatient(Notice notice, AppointmentMessageFacts f, DoctorChannels.Allowed allowed, Instant now,
-            List<Long> written) {
+    private void toPatient(Notice notice, AppointmentMessageFacts f, DoctorChannels.Allowed allowed, String kind,
+            Instant now, List<Long> written) {
         String template = notice.patientTemplate();
         if ("ACCOUNT".equals(f.origin()) && f.patientAccountId() != null) {
             long accountId = f.patientAccountId();
@@ -133,8 +145,10 @@ public class AppointmentNotices {
             ChannelChoices choices = directory.channelChoices(List.of(accountId)).stream().findFirst()
                     .orElse(new ChannelChoices(accountId, true, true, false));
             Set<Channel> channels = ChannelRule.forPatientAccount(allowed, choices, appointmentSms.enabled());
-            String key = sourceKey(notice.source(), f.appointmentId(), "acc" + accountId, notice.patientMessage());
-            write(notice, f, template, account.get().language(), "ACCOUNT", accountId, channels, key, now, written);
+            String key = sourceKey(notice.source(), f.appointmentId(), kind, "acc" + accountId,
+                    notice.patientMessage());
+            write(notice, f, template, account.get().language(), "ACCOUNT", accountId, channels, key, kind, now,
+                    written);
         } else if ("GUEST".equals(f.origin())) {
             Optional<PatientProfileView> profile = profiles.profiles(List.of(f.patientProfileId())).stream()
                     .findFirst();
@@ -145,14 +159,14 @@ public class AppointmentNotices {
             }
             boolean gaveEmail = profile.get().email() != null && !profile.get().email().isBlank();
             Set<Channel> channels = ChannelRule.forGuest(allowed, gaveEmail, appointmentSms.enabled());
-            String key = sourceKey(notice.source(), f.appointmentId(), "prof" + f.patientProfileId(),
+            String key = sourceKey(notice.source(), f.appointmentId(), kind, "prof" + f.patientProfileId(),
                     notice.patientMessage());
-            write(notice, f, template, profile.get().language(), "PROFILE", f.patientProfileId(), channels, key, now,
-                    written);
+            write(notice, f, template, profile.get().language(), "PROFILE", f.patientProfileId(), channels, key, kind,
+                    now, written);
         }
     }
 
-    private void toDoctor(Notice notice, AppointmentMessageFacts f, Instant now, List<Long> written) {
+    private void toDoctor(Notice notice, AppointmentMessageFacts f, String kind, Instant now, List<Long> written) {
         Optional<Long> accountId = practice.doctor(f.doctorId()).map(PracticeQuery.DoctorFacts::accountId);
         Optional<AccountView> account = accountId.flatMap(id -> directory.accounts(List.of(id)).stream().findFirst());
         if (account.isEmpty()) {
@@ -163,14 +177,14 @@ public class AppointmentNotices {
         long id = account.get().accountId();
         ChannelChoices choices = directory.channelChoices(List.of(id)).stream().findFirst()
                 .orElse(new ChannelChoices(id, true, true, false));
-        String key = sourceKey(notice.source(), f.appointmentId(), "acc" + id, notice.doctorMessage());
+        String key = sourceKey(notice.source(), f.appointmentId(), kind, "acc" + id, notice.doctorMessage());
         write(notice, f, notice.doctorTemplate(), account.get().language(), "ACCOUNT", id,
-                ChannelRule.forDoctor(choices), key, now, written);
+                ChannelRule.forDoctor(choices), key, kind, now, written);
     }
 
     /** The in-app row first, for an account; then a delivery row per other channel; the new rows' ids collected. */
     private void write(Notice notice, AppointmentMessageFacts f, String template, String language,
-            String recipientKind, long recipientId, Set<Channel> channels, String key, Instant now,
+            String recipientKind, long recipientId, Set<Channel> channels, String key, String kind, Instant now,
             List<Long> written) {
         String lang = Templates.language(language);
         if (channels.contains(Channel.IN_APP) && "ACCOUNT".equals(recipientKind)) {
@@ -181,7 +195,7 @@ public class AppointmentNotices {
         for (Channel channel : List.of(Channel.EMAIL, Channel.SMS)) {
             if (channels.contains(channel)) {
                 deliveries.insertAppointmentMessage(key, channel.name(), template, lang, recipientKind, recipientId,
-                        f.appointmentId(), now).ifPresent(written::add);
+                        f.appointmentId(), kind, now).ifPresent(written::add);
             }
         }
     }

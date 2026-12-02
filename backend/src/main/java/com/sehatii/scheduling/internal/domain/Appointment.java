@@ -28,8 +28,10 @@ import java.util.UUID;
  *   <li>an identity key ({@code GENERATED ALWAYS AS IDENTITY}), so Hibernate never sends the id.</li>
  * </ul>
  * Slice 7's D1 maps what a booking writes and what the patient's view reads (the type copied at booking, the booked
- * price, the address of a home visit, the timestamps, the cancellation columns read by the view). The reminder,
- * completion and no-show timestamps and the extra details (D7, V1-D) stay unmapped until the slice that writes them.
+ * price, the address of a home visit, the timestamps, the cancellation columns read by the view). The reminder
+ * timestamps stay unmapped for good: JB-02 writes them in SQL (slice 9's D3, {@code ReminderStore}), so no save of an
+ * appointment writes them back and the job never races a user's change. The completion and no-show timestamps and the
+ * extra details (D7, V1-D) stay unmapped until the slice that writes them.
  * {@code created_at} and {@code updated_at} are written from the injected clock, not the database's default.
  */
 @Entity
