@@ -384,9 +384,11 @@ public final class PracticeFixtures {
             jdbc.update("delete from notification.doctor_channels where doctor_id = ?", d.doctorId());
         }
         for (Long id : appointments) {
-            jdbc.update("delete from scheduling.appointment_link where appointment_id = ?", id);
-            jdbc.update("delete from scheduling.appointment_status_history where appointment_id = ?", id);
-            jdbc.update("delete from scheduling.appointment where id = ?", id);
+            retryingForeignKeys(() -> {
+                jdbc.update("delete from scheduling.appointment_link where appointment_id = ?", id);
+                jdbc.update("delete from scheduling.appointment_status_history where appointment_id = ?", id);
+                jdbc.update("delete from scheduling.appointment where id = ?", id);
+            });
         }
         appointments.clear();
         for (Long id : profiles) {
@@ -423,16 +425,28 @@ public final class PracticeFixtures {
      * appointments', the last delete fails on the link's foreign key. The deletes then run again, a few times at most.
      */
     private void deleteAppointmentsOf(long doctorId) {
+        retryingForeignKeys(() -> {
+            jdbc.update("delete from scheduling.appointment_status_history where appointment_id in (select id"
+                    + " from scheduling.appointment where doctor_id = ?)", doctorId);
+            jdbc.update("delete from scheduling.appointment_link where appointment_id in (select id from"
+                    + " scheduling.appointment where doctor_id = ?)", doctorId);
+            jdbc.update("delete from identity.patient_profile where kind = 'GUEST' and id in (select"
+                    + " patient_profile_id from scheduling.appointment where doctor_id = ? and origin = 'GUEST')",
+                    doctorId);
+            jdbc.update("delete from scheduling.appointment where doctor_id = ?", doctorId);
+        });
+    }
+
+    /**
+     * Runs these deletes, and again on a foreign-key failure, 200 ms apart, 5 times at most. Since slice 9 a message
+     * about an appointment (NT-01, and from D2 NT-04 and NT-05 to a guest) mints a MANAGE link on another thread after
+     * the test's last request, which can land between a link delete and its appointment's delete. The tracked
+     * appointments use it too since D2.
+     */
+    private void retryingForeignKeys(Runnable deletes) {
         for (int attempt = 1; ; attempt++) {
             try {
-                jdbc.update("delete from scheduling.appointment_status_history where appointment_id in (select id"
-                        + " from scheduling.appointment where doctor_id = ?)", doctorId);
-                jdbc.update("delete from scheduling.appointment_link where appointment_id in (select id from"
-                        + " scheduling.appointment where doctor_id = ?)", doctorId);
-                jdbc.update("delete from identity.patient_profile where kind = 'GUEST' and id in (select"
-                        + " patient_profile_id from scheduling.appointment where doctor_id = ? and origin = 'GUEST')",
-                        doctorId);
-                jdbc.update("delete from scheduling.appointment where doctor_id = ?", doctorId);
+                deletes.run();
                 return;
             } catch (DataIntegrityViolationException e) {
                 if (attempt == 5) {

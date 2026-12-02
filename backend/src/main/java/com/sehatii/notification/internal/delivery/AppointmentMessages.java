@@ -25,6 +25,8 @@ import org.springframework.stereotype.Component;
  *       through IF-01 (an ACCOUNT recipient, whose email must be verified, log 4.7) or IF-03 (a PROFILE recipient), and
  *       a guest's manage link minted now through IF-11 (S5-02 B).</li>
  * </ul>
+ * The same rules serve the cancellation and reschedule messages (NT-03 to NT-06, slice 9's D2): the facts are those
+ * of the appointment the message is about (the cancelled one; the new one of a reschedule).
  * The links (slice 9 guide 0.1, section 4, item 5): a guest's manage link {@code <host>/m#t=<token>} (CV-15); a
  * registered patient's appointment page and the doctor's agenda, the frontend's routes, which no document fixes, so
  * they're configuration ({@code sehatii.links.appointment-path}, {@code sehatii.links.agenda-path}).
@@ -37,8 +39,18 @@ public class AppointmentMessages {
     /** NT-02's template key, to the doctor. */
     public static final String BOOKING_CONFIRMED_DOCTOR = "BOOKING_CONFIRMED.DOCTOR";
 
+    /** NT-03's template key: cancelled by the patient's side, to the doctor (slice 9's D2). */
+    public static final String CANCELLED_BY_PATIENT_DOCTOR = "CANCELLED_BY_PATIENT.DOCTOR";
+    /** NT-04's template key: cancelled by the doctor's side, to the patient side, one neutral wording (S5-38 c). */
+    public static final String CANCELLED_BY_DOCTOR_PATIENT = "CANCELLED_BY_DOCTOR.PATIENT";
+    /** NT-05's template key: rescheduled, to the patient side. */
+    public static final String RESCHEDULED_PATIENT = "RESCHEDULED.PATIENT";
+    /** NT-06's template key: rescheduled by the patient's side, to the doctor. */
+    public static final String RESCHEDULED_DOCTOR = "RESCHEDULED.DOCTOR";
+
     /** The appointment templates this class renders. */
-    static final Set<String> KEYS = Set.of(BOOKING_CONFIRMED_PATIENT, BOOKING_CONFIRMED_DOCTOR);
+    static final Set<String> KEYS = Set.of(BOOKING_CONFIRMED_PATIENT, BOOKING_CONFIRMED_DOCTOR,
+            CANCELLED_BY_PATIENT_DOCTOR, CANCELLED_BY_DOCTOR_PATIENT, RESCHEDULED_PATIENT, RESCHEDULED_DOCTOR);
 
     /** The address and the email of one attempt. */
     record Prepared(String to, Templates.Email email) {
