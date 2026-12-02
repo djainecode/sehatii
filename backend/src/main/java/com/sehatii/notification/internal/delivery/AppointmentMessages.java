@@ -26,7 +26,10 @@ import org.springframework.stereotype.Component;
  *       a guest's manage link minted now through IF-11 (S5-02 B).</li>
  * </ul>
  * The same rules serve the cancellation and reschedule messages (NT-03 to NT-06, slice 9's D2): the facts are those
- * of the appointment the message is about (the cancelled one; the new one of a reschedule).
+ * of the appointment the message is about (the cancelled one; the new one of a reschedule). The reminder (NT-07,
+ * D3) carries two links: the confirm-attendance link {@code <host>/confirm-attendance#t=<token>} (CV-15), an
+ * ATTENDANCE token minted now that expires at the start, and a cancel link, the manage link with
+ * {@code &intent=cancel} for a guest (CN4-05) and the appointment page for a registered patient.
  * The links (slice 9 guide 0.1, section 4, item 5): a guest's manage link {@code <host>/m#t=<token>} (CV-15); a
  * registered patient's appointment page and the doctor's agenda, the frontend's routes, which no document fixes, so
  * they're configuration ({@code sehatii.links.appointment-path}, {@code sehatii.links.agenda-path}).
@@ -47,10 +50,13 @@ public class AppointmentMessages {
     public static final String RESCHEDULED_PATIENT = "RESCHEDULED.PATIENT";
     /** NT-06's template key: rescheduled by the patient's side, to the doctor. */
     public static final String RESCHEDULED_DOCTOR = "RESCHEDULED.DOCTOR";
+    /** NT-07's template key: the reminder, 24 hours or 2 hours before, to the patient side (slice 9's D3). */
+    public static final String REMINDER_PATIENT = "REMINDER.PATIENT";
 
     /** The appointment templates this class renders. */
     static final Set<String> KEYS = Set.of(BOOKING_CONFIRMED_PATIENT, BOOKING_CONFIRMED_DOCTOR,
-            CANCELLED_BY_PATIENT_DOCTOR, CANCELLED_BY_DOCTOR_PATIENT, RESCHEDULED_PATIENT, RESCHEDULED_DOCTOR);
+            CANCELLED_BY_PATIENT_DOCTOR, CANCELLED_BY_DOCTOR_PATIENT, RESCHEDULED_PATIENT, RESCHEDULED_DOCTOR,
+            REMINDER_PATIENT);
 
     /** The address and the email of one attempt. */
     record Prepared(String to, Templates.Email email) {
@@ -118,9 +124,14 @@ public class AppointmentMessages {
                 : templates.text("greeting.named", lang, recipient.firstName().strip());
         Templates.Email email;
         try {
-            email = templates.email(row.templateKey(), lang, otherParty(row.templateKey(), f),
-                    templates.date(f.startAt(), lang), templates.time(f.startAt()), link(row.templateKey(), f),
-                    greeting);
+            String name = otherParty(row.templateKey(), f);
+            String date = templates.date(f.startAt(), lang);
+            String time = templates.time(f.startAt());
+            email = REMINDER_PATIENT.equals(row.templateKey())
+                    ? templates.email(row.templateKey(), lang, name, date, time, confirmLink(f), greeting,
+                            cancelLink(f))
+                    : templates.email(row.templateKey(), lang, name, date, time, link(row.templateKey(), f),
+                            greeting);
         } catch (Templates.MissingTextException e) {
             throw new RenderException(e.getMessage());
         }
@@ -164,6 +175,25 @@ public class AppointmentMessages {
             }
         }
         return base + appointmentPath.replace("{id}", String.valueOf(f.appointmentId()));
+    }
+
+    /** NT-07's confirm-attendance link (CV-15): a new ATTENDANCE token, expiring at the start (IF-11). */
+    private String confirmLink(AppointmentMessageFacts f) {
+        try {
+            return Links.base(baseUrl) + "/confirm-attendance#t="
+                    + links.mint(f.appointmentId(), AppointmentLinks.LinkKind.ATTENDANCE);
+        } catch (IllegalStateException e) {
+            throw new RenderException("the attendance link can't be minted");
+        }
+    }
+
+    /**
+     * NT-07's cancel link: a guest's manage link opening on the cancel step ({@code &intent=cancel}, CV-15, CN4-05);
+     * the appointment page for a registered patient, where the cancel button is.
+     */
+    private String cancelLink(AppointmentMessageFacts f) {
+        String link = link(REMINDER_PATIENT, f);
+        return "GUEST".equals(f.origin()) ? link + "&intent=cancel" : link;
     }
 
     /** The name a message carries: the doctor's for the patient side, the patient's for the doctor (S5-38 d). */

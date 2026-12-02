@@ -27,10 +27,11 @@ public class DeliveryStore {
 
     /**
      * What an attempt needs from the row. {@code linkId} is the account link to mint, when the message has one (NT-14);
-     * {@code appointmentId} is the appointment an appointment message is about (slice 9).
+     * {@code appointmentId} is the appointment an appointment message is about (slice 9); {@code kind} is a reminder's
+     * kind, {@code 24h} or {@code 2h} (NT-07, slice 9's D3), null for every other message.
      */
     public record Row(long id, String channel, String templateKey, String language, String recipientKind,
-            long recipientId, Long linkId, Long appointmentId, int attempts) {
+            long recipientId, Long linkId, Long appointmentId, String kind, int attempts) {
     }
 
     private final JdbcTemplate jdbc;
@@ -64,12 +65,23 @@ public class DeliveryStore {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<Long> insertAppointmentMessage(String sourceKey, String channel, String templateKey,
             String language, String recipientKind, long recipientId, long appointmentId, Instant now) {
+        return insertAppointmentMessage(sourceKey, channel, templateKey, language, recipientKind, recipientId,
+                appointmentId, null, now);
+    }
+
+    /**
+     * The same, with a reminder's kind in {@code params} beside the appointment's id (NT-07, slice 9's D3): the attempt
+     * reads it back, so a retry renders the same message. A null kind stores nothing for it.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Optional<Long> insertAppointmentMessage(String sourceKey, String channel, String templateKey,
+            String language, String recipientKind, long recipientId, long appointmentId, String kind, Instant now) {
         List<Long> ids = jdbc.queryForList("insert into notification.delivery (source_key, channel, template_key,"
                 + " language, recipient_kind, recipient_id, params, status, attempts, next_attempt_at, created_at,"
-                + " updated_at) values (?, ?, ?, ?, ?, ?, jsonb_build_object('appointmentId', ?::bigint),"
-                + " 'PENDING', 0, ?, ?, ?) on conflict (source_key, channel) do nothing returning id", Long.class,
-                sourceKey, channel, templateKey, language, recipientKind, recipientId, appointmentId, at(now), at(now),
-                at(now));
+                + " updated_at) values (?, ?, ?, ?, ?, ?, jsonb_strip_nulls(jsonb_build_object('appointmentId',"
+                + " ?::bigint, 'kind', ?::text)), 'PENDING', 0, ?, ?, ?) on conflict (source_key, channel) do nothing"
+                + " returning id", Long.class, sourceKey, channel, templateKey, language, recipientKind, recipientId,
+                appointmentId, kind, at(now), at(now), at(now));
         return ids.stream().findFirst();
     }
 
@@ -98,7 +110,8 @@ public class DeliveryStore {
     public Optional<Row> read(long id) {
         return jdbc.query("select id, channel, template_key, language, recipient_kind, recipient_id,"
                 + " (params ->> 'linkId')::bigint as link_id, (params ->> 'appointmentId')::bigint as appointment_id,"
-                + " attempts from notification.delivery where id = ?", DeliveryStore::map, id).stream().findFirst();
+                + " params ->> 'kind' as kind, attempts from notification.delivery where id = ?", DeliveryStore::map,
+                id).stream().findFirst();
     }
 
     /** DV-02: sent. */
@@ -132,7 +145,7 @@ public class DeliveryStore {
         Long appointmentId = rs.wasNull() ? null : appointment;
         return new Row(rs.getLong("id"), rs.getString("channel"), rs.getString("template_key"),
                 rs.getString("language"), rs.getString("recipient_kind"), rs.getLong("recipient_id"), linkId,
-                appointmentId, rs.getInt("attempts"));
+                appointmentId, rs.getString("kind"), rs.getInt("attempts"));
     }
 
     private static OffsetDateTime at(Instant instant) {
