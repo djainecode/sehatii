@@ -1,6 +1,7 @@
 import '@mantine/core/styles.css';
 import '@mantine/dates/styles.css';
 import '@mantine/notifications/styles.css';
+import './index.css';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { DirectionProvider, MantineProvider } from '@mantine/core';
@@ -11,7 +12,7 @@ import i18n from './app/i18n';
 import { theme, cssVariablesResolver } from './app/theme';
 import { DirectionSync } from './app/DirectionSync';
 import { SessionProvider } from './app/session';
-import { router } from './app/routes';
+import { router } from './app/router';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true } } });
 

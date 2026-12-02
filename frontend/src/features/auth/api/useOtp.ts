@@ -1,13 +1,13 @@
-import { useMutation } from '@tanstack/react-query';
-import { api, setLoggedIn } from '../../../shared/api/client';
-import { useAuthStore, type Account } from '../../../app/authStore';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../../../shared/api/client';
+import { ME_KEY } from '../../../app/session';
 import { toApiError, ApiError } from '../../../shared/api/errors';
 import type { RegisterInput } from './useRegister';
 
 export type { ApiError };
 
 export function useVerifyRegistrationOtp() {
-  const setAccount = useAuthStore((s) => s.setAccount);
+  const qc = useQueryClient();
 
   return useMutation({
     mutationFn: async ({ challengeId, code }: { challengeId: string; code: string }) => {
@@ -19,12 +19,8 @@ export function useVerifyRegistrationOtp() {
       }
       return data!;
     },
-    onSuccess: (data) => {
-      if (data?.authenticated && data.account) {
-        setLoggedIn(true);
-        setAccount(data.account as Account);
-      }
-    },
+    // The verify logs the new patient in: GET /me again before the page moves on.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ME_KEY }),
   });
 }
 

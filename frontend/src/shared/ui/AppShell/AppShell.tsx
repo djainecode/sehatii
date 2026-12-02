@@ -1,4 +1,4 @@
-import { Outlet, Link, useNavigate } from 'react-router-dom';
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -16,7 +16,7 @@ import {
   IconStethoscope,
   IconLayoutDashboard,
 } from '@tabler/icons-react';
-import { useAuthStore } from '../../../app/authStore';
+import { useSession } from '../../../app/session';
 import { useLogout } from '../../../features/auth/api/useLogout';
 import { NotificationBell } from '../../../features/notifications/components/NotificationBell';
 import { EmailVerificationBanner } from '../../../features/auth/components/EmailVerificationBanner';
@@ -30,12 +30,14 @@ const LANGUAGES = [
 ];
 
 export function AppShell() {
-  const { t, i18n } = useTranslation('shared');
-  const account = useAuthStore((s) => s.account);
-  const sessionExpired = useAuthStore((s) => s.sessionExpired);
-  const setSessionExpired = useAuthStore((s) => s.setSessionExpired);
+  const { t, i18n } = useTranslation();
+  const { account, sessionExpired, clearSessionExpired } = useSession();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const logout = useLogout();
+
+  // Guest pages (/m...) show the language switch only: no bell, no account items.
+  const guestPage = pathname === '/m' || pathname.startsWith('/m/');
 
   const handleLanguageChange = (lang: string | null) => {
     if (lang) {
@@ -54,35 +56,35 @@ export function AppShell() {
 
   return (
     <div className={classes.shell}>
-      {/* Session expired banner */}
-      {sessionExpired && (
+      {/* Session expired banner (the login page shows its own) */}
+      {sessionExpired && pathname !== '/login' && (
         <div className={classes.sessionExpiredBanner}>
           <Text size="sm">{t('sessionExpired.message')}</Text>
           <Button
             size="xs"
             variant="light"
             color="orange"
-            onClick={() => { setSessionExpired(false); navigate('/login'); }}
+            onClick={() => { clearSessionExpired(); navigate('/login'); }}
           >
             {t('sessionExpired.action')}
           </Button>
         </div>
       )}
 
-      {/* Email verification banner (CMP-09) */}
-      <EmailVerificationBanner />
+      {/* Email verification banner (CMP-09): only for an account whose email is not verified */}
+      {!guestPage && account && !account.emailVerified && <EmailVerificationBanner />}
 
       {/* Header */}
       <header className={classes.header}>
         <div className={classes.headerInner}>
           {/* Logo */}
           <Link to="/" className={classes.logo}>
-            {t('appName')}
+            {t('app.name')}
           </Link>
 
           {/* Right side */}
           <Group gap="sm">
-            <MyAppointmentsLink />
+            {!guestPage && <MyAppointmentsLink />}
             {/* Language switch */}
             <Select
               data={LANGUAGES}
@@ -90,12 +92,12 @@ export function AppShell() {
               onChange={handleLanguageChange}
               size="xs"
               w={110}
-              aria-label={t('language.en')}
+              aria-label={t('nav.language')}
               withCheckIcon={false}
               allowDeselect={false}
             />
 
-            {account ? (
+            {guestPage ? null : account ? (
               <>
                 {/* Notification bell */}
                 <NotificationBell />
@@ -119,7 +121,7 @@ export function AppShell() {
                         component={Link}
                         to="/appointments"
                       >
-                        {t('nav.appointments')}
+                        {t('nav.myAppointments')}
                       </Menu.Item>
                     )}
                     {account.role === 'DOCTOR' && (
@@ -173,10 +175,10 @@ export function AppShell() {
             ) : (
               <Group gap="xs">
                 <Button component={Link} to="/login" variant="subtle" size="sm">
-                  {t('auth.login')}
+                  {t('nav.login')}
                 </Button>
                 <Button component={Link} to="/register" size="sm">
-                  {t('auth.register')}
+                  {t('nav.register')}
                 </Button>
               </Group>
             )}
@@ -191,15 +193,19 @@ export function AppShell() {
 
       {/* Footer */}
       <footer className={classes.footer}>
-        <Group justify="center" gap="xs">
+        <div className={classes.footerInner}>
           <Text size="xs" c="dimmed">
-            © {new Date().getFullYear()} Sehatii. {t('footer.allRightsReserved')}
+            {t('footer.rights', { year: new Date().getFullYear() })}
           </Text>
-          <Text size="xs" c="dimmed">•</Text>
-          <Anchor href="mailto:support@sehatii.dz" size="xs" c="dimmed">
-            support@sehatii.dz
-          </Anchor>
-        </Group>
+          <div className={classes.footerLinks}>
+            <Anchor component={Link} to="/practitioners/apply" size="xs">
+              {t('footer.practitioner')}
+            </Anchor>
+            <Anchor href="mailto:support@sehatii.dz" size="xs" c="dimmed">
+              support@sehatii.dz
+            </Anchor>
+          </div>
+        </div>
       </footer>
     </div>
   );

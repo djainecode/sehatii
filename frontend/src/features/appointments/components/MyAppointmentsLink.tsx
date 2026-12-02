@@ -2,7 +2,7 @@ import { Anchor, Badge } from '@mantine/core';
 import { IconCalendar } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useSession } from '../../../shared/hooks/useSession';
+import { useSession } from '../../../app/session';
 import { useMyAppointments } from '../api/appointments';
 
 /** The number of bookings, shown with the mock server only (the real list is upcoming appointments). */

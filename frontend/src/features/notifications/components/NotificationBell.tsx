@@ -3,7 +3,7 @@ import {
   ActionIcon, Indicator, Popover, Stack, Text, Button, ScrollArea, Group, Divider,
 } from '@mantine/core';
 import { IconBell } from '@tabler/icons-react';
-import { useAuthStore } from '../../../app/authStore';
+import { useSession } from '../../../app/session';
 import { useNotifications, useUnreadNotificationCount, useMarkAllNotificationsRead } from '../api/useNotifications';
 
 interface NotificationItemData {
@@ -17,7 +17,7 @@ interface NotificationItemData {
 
 export function NotificationBell() {
   const { t } = useTranslation();
-  const account = useAuthStore((s) => s.account);
+  const { account } = useSession();
   const { data, isLoading } = useNotifications();
   const { data: countData } = useUnreadNotificationCount();
   const markAll = useMarkAllNotificationsRead();

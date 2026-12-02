@@ -3,9 +3,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Container, Paper, Title, Text, Button, Stack, Center, Loader, Anchor } from '@mantine/core';
 import { IconCircleCheck, IconCircleX } from '@tabler/icons-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../shared/api/client';
 import { useFragmentToken } from '../../../shared/links/useFragmentToken';
-import { useAuthStore } from '../../../app/authStore';
+import { ME_KEY } from '../../../app/session';
 import classes from './AuthPage.module.css';
 
 type LinkStatus = 'loading' | 'email-verified' | 'invalid';
@@ -15,8 +16,7 @@ export function LinkResultPage() {
   const { t: tErr } = useTranslation('errors');
   const location = useLocation();
   const token = useFragmentToken(location.pathname);
-  const account = useAuthStore((s) => s.account);
-  const setAccount = useAuthStore((s) => s.setAccount);
+  const qc = useQueryClient();
 
   const [status, setStatus] = useState<LinkStatus>('loading');
   const sent = useRef(false);
@@ -30,27 +30,17 @@ export function LinkResultPage() {
     sent.current = true;
 
     api.POST('/api/v1/links/verify-email', { body: { token } })
-      .then(async ({ response }) => {
+      .then(({ response }) => {
         if (response.ok) {
           setStatus('email-verified');
-          if (account) {
-            setAccount({ ...account, emailVerified: true });
-          }
-          // Also fetch fresh GET /me if authenticated to ensure server sync
-          try {
-            const { data } = await api.GET('/api/v1/me', {});
-            if (data?.authenticated && data.account) {
-              setAccount(data.account as Parameters<typeof setAccount>[0]);
-            }
-          } catch {
-            // Keep local state
-          }
+          // emailVerified changed: GET /me again (hides the CMP-09 banner when logged in).
+          void qc.invalidateQueries({ queryKey: ME_KEY });
         } else {
           setStatus('invalid');
         }
       })
       .catch(() => setStatus('invalid'));
-  }, [token, account, setAccount]);
+  }, [token, qc]);
 
   return (
     <Container size={440} py="xl" className={classes.container}>

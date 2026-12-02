@@ -19,7 +19,7 @@ import { useForm } from '@mantine/form';
 import { IconInfoCircle } from '@tabler/icons-react';
 import { useLogin } from '../api/useLogin';
 import { FormErrorFieldSet } from '../../../shared/ui/FormErrorFieldSet/FormErrorFieldSet';
-import { useAuthStore } from '../../../app/authStore';
+import { useSession } from '../../../app/session';
 import type { ApiError } from '../../../shared/api/errors';
 import classes from './AuthPage.module.css';
 
@@ -33,9 +33,7 @@ export function LoginPage() {
 
   const login = useLogin();
 
-  const sessionExpired = useAuthStore((s) => s.sessionExpired);
-  const setSessionExpired = useAuthStore((s) => s.setSessionExpired);
-  const account = useAuthStore((s) => s.account);
+  const { account, sessionExpired } = useSession();
 
   const [apiError, setApiError] = useState<ApiError | null>(null);
 
@@ -50,7 +48,7 @@ export function LoginPage() {
     [returnTo],
   );
 
-  // Redirect if already logged in
+  // Logged in (already, or by the form below once GET /me has the account): go to the role's start page.
   useEffect(() => {
     if (account) {
       navigate(getDestination(account.role), { replace: true });
@@ -72,13 +70,8 @@ export function LoginPage() {
     setApiError(null);
 
     try {
-      const data = await login.mutateAsync(values);
-
-      setSessionExpired(false);
-
-      const role = data.account?.role;
-
-      navigate(getDestination(role), { replace: true });
+      // Resolves after GET /me has the new account; the effect above then navigates.
+      await login.mutateAsync(values);
     } catch (err) {
       setApiError(err as ApiError);
     }
