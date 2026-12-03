@@ -33,6 +33,12 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>A suspended account or an inactive profile answers 404 like an unknown slug, as EP-101 does (section 1.1). So do
  * an offering that isn't the doctor's or isn't active, and a type that isn't one of the doctor's active types. With
  * no type sent, a doctor with types gets its shortest active type (S9-28 B), and one with none the slot length.
+ *
+ * <p>Slice 8's D2 adds the reschedule lists, EP-106 to EP-109 (S9-26 B; S4-13), through the same steps for the
+ * appointment's own doctor, offering and type (BR-18), with the appointment's own occupancy ignored and its current
+ * start left out. The caller has checked whose appointment it is (OWN-01, OWN-02). A doctor or an offering that isn't
+ * live any more, or a type that's no longer one of the doctor's active types, gives no start: the reschedule itself
+ * would refuse it (DOCTOR_NOT_BOOKABLE), and contract 1.1 gives these lists no 409.
  */
 @Service
 public class SlotQueries {
@@ -50,8 +56,20 @@ public class SlotQueries {
             Map<LocalDate, Integer> counts) {
     }
 
+    /**
+     * The appointment a reschedule list is for (EP-106 to EP-109): its id, doctor, offering, consultation type (null
+     * when it has none), length and current start.
+     */
+    public record RescheduleTarget(long appointmentId, long doctorId, long offeringId, Long consultationTypeId,
+            int durationMinutes, Instant startAt) {
+    }
+
+    /**
+     * The resolved terms of a list. {@code live} is false when nothing can be offered (the reschedule lists only);
+     * {@code leftOut}, the appointment whose occupancy is ignored and whose start is left out, or null.
+     */
     private record Resolved(DoctorFacts doctor, OfferingFacts offering, Long typeId, int durationMinutes,
-            LocalDate today, LocalDate horizonEnd, Instant earliestStart) {
+            LocalDate today, LocalDate horizonEnd, Instant earliestStart, boolean live, RescheduleTarget leftOut) {
     }
 
     private final PracticeQuery practice;
@@ -72,31 +90,85 @@ public class SlotQueries {
     /** EP-102: the free starts on one date; empty outside today..horizonEndDate (D5-P2). */
     @Transactional(readOnly = true)
     public DaySlots slots(String slug, long offeringId, LocalDate date, Long consultationTypeId) {
-        Resolved r = resolve(slug, offeringId, consultationTypeId);
-        List<SlotGrid.Slot> slots = date.isBefore(r.today()) || date.isAfter(r.horizonEnd()) ? List.of()
-                : compute(r, date, date).getOrDefault(date, List.of());
-        return new DaySlots(offeringId, r.typeId(), date, r.durationMinutes(), r.horizonEnd(), slots);
+        return daySlots(resolve(slug, offeringId, consultationTypeId), date);
     }
 
     /** EP-103: the number of free starts per date, for the dates of from..to inside today..horizonEndDate. */
     @Transactional(readOnly = true)
     public DayCounts availability(String slug, long offeringId, Long consultationTypeId, LocalDate from,
             LocalDate to) {
+        checkRange(from, to);
+        return dayCounts(resolve(slug, offeringId, consultationTypeId), from, to);
+    }
+
+    /** EP-106 and EP-108: the free starts on one date to reschedule this appointment to. */
+    @Transactional(readOnly = true)
+    public DaySlots rescheduleSlots(RescheduleTarget target, LocalDate date) {
+        return daySlots(resolveForReschedule(target), date);
+    }
+
+    /** EP-107 and EP-109: the number of free starts per date to reschedule this appointment to. */
+    @Transactional(readOnly = true)
+    public DayCounts rescheduleAvailability(RescheduleTarget target, LocalDate from, LocalDate to) {
+        checkRange(from, to);
+        return dayCounts(resolveForReschedule(target), from, to);
+    }
+
+    private static void checkRange(LocalDate from, LocalDate to) {
         if (to.isBefore(from) || ChronoUnit.DAYS.between(from, to) > MAX_RANGE_DAYS) {
             throw new InvalidFieldsException(List.of(InvalidFieldsException.field("to", ErrorCode.OUT_OF_RANGE,
                     Map.of("max", MAX_RANGE_DAYS))));
         }
-        Resolved r = resolve(slug, offeringId, consultationTypeId);
+    }
+
+    private DaySlots daySlots(Resolved r, LocalDate date) {
+        List<SlotGrid.Slot> slots = !r.live() || date.isBefore(r.today()) || date.isAfter(r.horizonEnd()) ? List.of()
+                : compute(r, date, date).getOrDefault(date, List.of());
+        return new DaySlots(r.offering().offeringId(), r.typeId(), date, r.durationMinutes(), r.horizonEnd(), slots);
+    }
+
+    private DayCounts dayCounts(Resolved r, LocalDate from, LocalDate to) {
         LocalDate first = from.isBefore(r.today()) ? r.today() : from;
         LocalDate last = to.isAfter(r.horizonEnd()) ? r.horizonEnd() : to;
         Map<LocalDate, Integer> counts = new LinkedHashMap<>();
         if (!first.isAfter(last)) {
-            Map<LocalDate, List<SlotGrid.Slot>> byDate = compute(r, first, last);
+            Map<LocalDate, List<SlotGrid.Slot>> byDate = r.live() ? compute(r, first, last) : Map.of();
             for (LocalDate d = first; !d.isAfter(last); d = d.plusDays(1)) {
                 counts.put(d, byDate.getOrDefault(d, List.of()).size());
             }
         }
-        return new DayCounts(offeringId, r.typeId(), r.horizonEnd(), counts);
+        return new DayCounts(r.offering().offeringId(), r.typeId(), r.horizonEnd(), counts);
+    }
+
+    /**
+     * The reschedule list's terms: the appointment's doctor and offering, and its type's length as in force now (the
+     * offering's slot length when it has no type), as the reschedule's new booking takes them.
+     */
+    private Resolved resolveForReschedule(RescheduleTarget t) {
+        DoctorFacts doctor = practice.doctor(t.doctorId())
+                .orElseThrow(() -> new IllegalStateException("no doctor " + t.doctorId()));
+        OfferingFacts offering = practice.offering(t.offeringId())
+                .orElseThrow(() -> new IllegalStateException("no offering " + t.offeringId()));
+        Optional<AccountView> account = accounts.accounts(List.of(doctor.accountId())).stream().findFirst();
+        boolean live = doctor.active() && account.isPresent() && "ACTIVE".equals(account.get().status())
+                && offering.active();
+        int duration = t.durationMinutes();
+        if (t.consultationTypeId() == null) {
+            duration = offering.slotLengthMinutes();
+        } else {
+            Optional<TypeFacts> type = practice.consultationTypes(t.doctorId()).stream()
+                    .filter(x -> x.typeId() == t.consultationTypeId()).findFirst();
+            if (type.isPresent()) {
+                duration = type.get().durationMinutes();
+            } else {
+                live = false;
+            }
+        }
+        Instant now = clock.now();
+        LocalDate today = LocalDate.ofInstant(now, Clock.ZONE);
+        return new Resolved(doctor, offering, t.consultationTypeId(), duration, today,
+                SlotGrid.horizonEnd(today, doctor.horizonWeeks()), now.plusSeconds(60L * settings.leadTimeMinutes()),
+                live, t);
     }
 
     private Resolved resolve(String slug, long offeringId, Long consultationTypeId) {
@@ -131,10 +203,13 @@ public class SlotQueries {
         LocalDate today = LocalDate.ofInstant(now, Clock.ZONE);
         return new Resolved(doctor, offering, typeId, duration, today,
                 SlotGrid.horizonEnd(today, doctor.horizonWeeks()),
-                now.plusSeconds(60L * settings.leadTimeMinutes()));
+                now.plusSeconds(60L * settings.leadTimeMinutes()), true, null);
     }
 
-    /** The free starts per date from first to last (both inside the horizon), for the resolved offering and type. */
+    /**
+     * The free starts per date from first to last (both inside the horizon), for the resolved offering and type. For a
+     * reschedule list, the appointment's own occupancy is ignored and its current start left out (S4-13).
+     */
     private Map<LocalDate, List<SlotGrid.Slot>> compute(Resolved r, LocalDate first, LocalDate last) {
         Map<LocalDate, List<SlotGrid.Window>> windows = new LinkedHashMap<>();
         for (WindowFacts w : practice.windows(r.doctor().doctorId(), first, last)) {
@@ -148,10 +223,14 @@ public class SlotQueries {
         }
         Instant rangeStart = first.atStartOfDay(Clock.ZONE).toInstant();
         Instant rangeEnd = last.plusDays(1).atStartOfDay(Clock.ZONE).toInstant();
-        List<SlotGrid.Taken> taken = appointments.overlapping(r.doctor().doctorId(), rangeStart, rangeEnd);
+        RescheduleTarget leftOut = r.leftOut();
+        List<SlotGrid.Taken> taken = leftOut == null
+                ? appointments.overlapping(r.doctor().doctorId(), rangeStart, rangeEnd)
+                : appointments.overlappingExcept(r.doctor().doctorId(), rangeStart, rangeEnd, leftOut.appointmentId());
         Map<LocalDate, List<SlotGrid.Slot>> result = new LinkedHashMap<>();
         windows.forEach((date, ws) -> result.put(date, SlotGrid.freeStarts(ws, r.offering().slotLengthMinutes(),
-                r.durationMinutes(), taken, r.earliestStart(), Clock.ZONE)));
+                r.durationMinutes(), taken, r.earliestStart(), Clock.ZONE).stream()
+                .filter(s -> leftOut == null || !s.start().equals(leftOut.startAt())).toList()));
         return result;
     }
 }

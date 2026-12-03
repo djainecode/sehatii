@@ -17,6 +17,7 @@ import com.sehatii.scheduling.internal.domain.Appointment;
 import com.sehatii.scheduling.internal.domain.AppointmentStatus;
 import com.sehatii.scheduling.internal.domain.LinkTokens;
 import com.sehatii.scheduling.internal.domain.OfferingType;
+import com.sehatii.scheduling.internal.domain.Origin;
 import com.sehatii.scheduling.internal.domain.SlotGrid;
 import com.sehatii.scheduling.internal.domain.StatusChange;
 import com.sehatii.scheduling.internal.persistence.AppointmentLinkStore;
@@ -39,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -70,7 +72,11 @@ import org.springframework.transaction.annotation.Transactional;
  * answers IDEMPOTENCY_KEY_REUSED the same way.
  *
  * <p>Slice 7's D2 adds the guest's path, {@link #bookAsGuest} (SQ-02; migrations notes 1.3, section 4), on the same
- * lock, reads and rules.
+ * lock, reads and rules. Slice 8's D2 reuses the lock, the rules, the insert and the manage link for the reschedule's
+ * new appointment (AP-06, {@link RescheduleService}): {@link #lockDoctor}, {@link #bookable}, {@link #checkStart},
+ * {@link #insertReplacement} and {@link #mintManageLink}. Those five are public because another bean calls them: a call
+ * through this bean's class-based proxy reaches the target for a public method, which isn't guaranteed for a
+ * package-visible one.
  */
 @Service
 public class BookingService {
@@ -294,13 +300,45 @@ public class BookingService {
 
     /** The offering's doctor, read before the lock (an offering never changes doctors), then the lock (rule L-1). */
     private long lockDoctorOf(long offeringId) {
-        // JpaTransactionManager hands JdbcTemplate the transaction's own connection, so the lock and the JPA
-        // statements run in one transaction, until commit.
         long doctorId = practice.offering(offeringId).map(OfferingFacts::doctorId)
                 .orElseThrow(() -> notBookable("NOT_LIVE", "no such offering"));
+        lockDoctor(doctorId);
+        return doctorId;
+    }
+
+    /**
+     * The doctor's advisory lock, {@code pg_advisory_xact_lock(1, doctorId)}, held until the transaction ends (log 6.4;
+     * rule L-1). It must be called inside the caller's transaction.
+     */
+    public void lockDoctor(long doctorId) {
+        // JpaTransactionManager hands JdbcTemplate the transaction's own connection, so the lock and the JPA
+        // statements run in one transaction, until commit.
         jdbc.query("select pg_advisory_xact_lock(?, ?)", (ResultSetExtractor<Void>) rs -> null, BOOKING_LOCK_CLASS,
                 Math.toIntExact(doctorId));
-        return doctorId;
+    }
+
+    /**
+     * AP-06's new appointment (as AP-01), replacing {@code old}: the same doctor, offering, consultation type, patient
+     * (the account's OWN profile, or the guest's profile and phone) and home address (BR-18), at {@code startAt}, with
+     * the type's name and the price as in force now (BR-14), the reschedule's idempotency key and
+     * {@code replaces_appointment_id}. The caller holds the doctor's lock, has cancelled the old row in this
+     * transaction and has checked the start ({@link #checkStart}). Its id; the exclusion constraint and the key's
+     * unique index answer as for a booking ({@link #insert}).
+     */
+    public long insertReplacement(Appointment old, Bookable b, TypeFacts type, int duration, Instant startAt, UUID key,
+            Instant now) {
+        Instant at = now.truncatedTo(ChronoUnit.SECONDS);
+        OfferingType offeringType = OfferingType.valueOf(b.offering().type());
+        Long typeId = type == null ? null : type.typeId();
+        String typeName = type == null ? null : type.name();
+        Appointment candidate = old.getOrigin() == Origin.GUEST
+                ? Appointment.bookedByGuest(old.getDoctorId(), old.getOfferingId(), offeringType, typeId, typeName,
+                        price(b, type), startAt, duration, old.getPatientAddress(), old.getPatientProfileId(),
+                        old.getGuestPhone(), key, at)
+                : Appointment.bookedOnline(old.getDoctorId(), old.getOfferingId(), offeringType, typeId, typeName,
+                        price(b, type), startAt, duration, old.getPatientAddress(), old.getPatientProfileId(),
+                        old.getPatientAccountId(), key, at);
+        return insert(candidate.replacing(old.getId()));
     }
 
     /** IF-05: a session for the appointment, 30 minutes from now in whole seconds, as the token's exp carries it. */
@@ -310,7 +348,7 @@ public class BookingService {
     }
 
     /** A new MANAGE link for the appointment (S5-24: no expiry): the token, shown once; its hash, stored. */
-    private String mintManageLink(long appointmentId, Instant now) {
+    public String mintManageLink(long appointmentId, Instant now) {
         String token = LinkTokens.newToken();
         links.insertManage(appointmentId, LinkTokens.hashOf(token), now.truncatedTo(ChronoUnit.SECONDS));
         return token;
@@ -332,7 +370,7 @@ public class BookingService {
      * phone-only doctor: PHONE_ONLY. The minimum level never refuses a patient with an account in v1 (FR-BKG-08:
      * REGISTERED and GUEST both admit one; VERIFIED is ST6); a REGISTERED level refuses a guest ({@link #bookAsGuest}).
      */
-    Bookable bookable(long doctorId, long offeringId) {
+    public Bookable bookable(long doctorId, long offeringId) {
         DoctorSnapshotStore.Snapshot snapshot = snapshots.find(doctorId)
                 .orElseThrow(() -> notBookable("NOT_LIVE", "no snapshot for doctor " + doctorId));
         if (snapshot.suspended()) {
@@ -386,7 +424,7 @@ public class BookingService {
      * this accepts: inside today and the horizon, on the grid of one of the offering's windows that date (days off
      * removed), after now plus the lead time, and with its cells free of every occupying appointment of the doctor.
      */
-    void checkStart(long doctorId, Bookable b, int duration, Instant start, Instant now) {
+    public void checkStart(long doctorId, Bookable b, int duration, Instant start, Instant now) {
         LocalDate date = LocalDate.ofInstant(start, Clock.ZONE);
         LocalDate today = LocalDate.ofInstant(now, Clock.ZONE);
         if (date.isBefore(today) || date.isAfter(SlotGrid.horizonEnd(today, b.doctor().horizonWeeks()))) {

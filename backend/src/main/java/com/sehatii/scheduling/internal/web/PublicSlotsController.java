@@ -23,7 +23,9 @@ import org.springframework.web.bind.annotation.RestController;
  *   <li>EP-103 {@code GET /api/v1/doctors/{slug}/availability} ({@code getPublicAvailability}), T-4103.</li>
  * </ul>
  * Contract 1.1 gives neither a 401, so both are on the access cookie's list of public read operations (S9-24 B).
- * Dates are Algeria dates (CV-05); starts and ends are instants.
+ * Dates are Algeria dates (CV-05); starts and ends are instants. Slice 8's D2 answers the reschedule lists (EP-106 to
+ * EP-109) with the same two shapes, {@code SlotList} and {@code Availability}, through {@link #slotList} and
+ * {@link #availability}.
  */
 @RestController
 @RequestMapping("/api/v1/doctors/{slug}")
@@ -56,9 +58,7 @@ class PublicSlotsController {
             @Parameter(schema = @Schema(ref = "#/components/schemas/LocalDate"))
             @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(name = "consultationTypeId", required = false) @Min(1) Long consultationTypeId) {
-        SlotQueries.DaySlots day = slots.slots(slug, offeringId, date, consultationTypeId);
-        return new SlotList(day.offeringId(), day.consultationTypeId(), day.date(), day.durationMinutes(),
-                day.horizonEndDate(), day.slots().stream().map(s -> new Slot(s.start(), s.end())).toList());
+        return slotList(slots.slots(slug, offeringId, date, consultationTypeId));
     }
 
     @GetMapping("/availability")
@@ -70,7 +70,17 @@ class PublicSlotsController {
             @RequestParam("from") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @Parameter(schema = @Schema(ref = "#/components/schemas/LocalDate"))
             @RequestParam("to") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        SlotQueries.DayCounts counts = slots.availability(slug, offeringId, consultationTypeId, from, to);
+        return availability(slots.availability(slug, offeringId, consultationTypeId, from, to));
+    }
+
+    /** Contract 1.1's {@code SlotList} for one date's free starts. */
+    static SlotList slotList(SlotQueries.DaySlots day) {
+        return new SlotList(day.offeringId(), day.consultationTypeId(), day.date(), day.durationMinutes(),
+                day.horizonEndDate(), day.slots().stream().map(s -> new Slot(s.start(), s.end())).toList());
+    }
+
+    /** Contract 1.1's {@code Availability} for the per-date counts. */
+    static Availability availability(SlotQueries.DayCounts counts) {
         return new Availability(counts.offeringId(), counts.consultationTypeId(), counts.horizonEndDate(),
                 counts.counts().entrySet().stream().map(e -> new AvailabilityDay(e.getKey(), e.getValue())).toList());
     }

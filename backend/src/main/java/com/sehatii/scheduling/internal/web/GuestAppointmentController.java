@@ -10,19 +10,26 @@ import com.sehatii.scheduling.internal.application.AppointmentViews;
 import com.sehatii.scheduling.internal.application.BookingService;
 import com.sehatii.scheduling.internal.application.CancellationService;
 import com.sehatii.scheduling.internal.application.GuestBooking;
+import com.sehatii.scheduling.internal.application.RescheduleService;
+import com.sehatii.shared.Clock;
 import com.sehatii.shared.RateLimit;
 import com.sehatii.shared.RateLimiter;
 import com.sehatii.shared.RequestLanguage;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +37,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -37,7 +45,8 @@ import org.springframework.web.bind.annotation.RestController;
  * Permissions 1.8: no account session (a live one is 403 FORBIDDEN, as on EP-017), CSRF as on every POST, then the
  * limits (3 an hour per phone, 10 per IP) before any field is read, then the engine. D3: EP-114, the appointment under
  * the guest session (GST-02, SHR-04; with slice 1's EP-019 and EP-020 it completes SQ-03). Slice 8's D1: EP-122, the
- * cancel under the guest session (GST-02, AP-05); the reschedule comes with D2.
+ * cancel under the guest session (GST-02, AP-05). D2: EP-123, the reschedule (SHR-10, AP-06), and its slot lists
+ * (EP-108, EP-109; S9-26 B), under the guest session.
  */
 @RestController
 class GuestAppointmentController {
@@ -55,23 +64,32 @@ class GuestAppointmentController {
             String maskedEmail, Instant sessionExpiresAt) {
     }
 
+    /** EP-123's answer (contract 1.1, {@code GuestRescheduleResult}). */
+    record GuestRescheduleResult(AppointmentView appointment, long previousAppointmentId, String manageUrl,
+            Instant sessionExpiresAt) {
+    }
+
     private final BookingService booking;
     private final AppointmentViews views;
     private final AppointmentReads reads;
     private final GuestRequests guestRequests;
     private final RateLimiter limiter;
     private final CancellationService cancellations;
+    private final RescheduleService reschedules;
+    private final Clock clock;
     private final String linksBaseUrl;
 
     GuestAppointmentController(BookingService booking, AppointmentViews views, AppointmentReads reads,
             GuestRequests guestRequests, RateLimiter limiter, CancellationService cancellations,
-            @Value("${sehatii.links.base-url}") String linksBaseUrl) {
+            RescheduleService reschedules, Clock clock, @Value("${sehatii.links.base-url}") String linksBaseUrl) {
         this.booking = booking;
         this.views = views;
         this.reads = reads;
         this.guestRequests = guestRequests;
         this.limiter = limiter;
         this.cancellations = cancellations;
+        this.reschedules = reschedules;
+        this.clock = clock;
         this.linksBaseUrl = linksBaseUrl;
     }
 
@@ -99,6 +117,58 @@ class GuestAppointmentController {
         cancellations.cancelForGuest(session.appointmentIds(), appointmentId);
         String language = RequestLanguage.of(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
         return reads.forGuest(session.appointmentIds(), appointmentId, language);
+    }
+
+    /**
+     * EP-123: reschedules the appointment the guest session covers (AP-06), as EP-121. The answer adds the new
+     * appointment's own manage link (a fresh MANAGE token, S4-14) and sets {@code SEHATII_GS} again for the old and the
+     * new appointment, with the current session's expiry (S5-04 A, S-3: no refresh), which {@code sessionExpiresAt}
+     * repeats; the cookie's Max-Age is what's left of it. A retry with the same key, phone and start within 10 minutes
+     * answers the same new appointment with a fresh manage link and sets the cookie again (CV-12, as EP-111). No
+     * session, or an expired one, is 401 GUEST_SESSION_EXPIRED; another id is 404.
+     */
+    @PostMapping("/api/v1/guest/appointments/{appointmentId}/reschedule")
+    GuestRescheduleResult rescheduleGuestAppointment(@PathVariable("appointmentId") @Min(1) Long appointmentId,
+            @Valid @RequestBody PatientAppointmentController.RescheduleRequest body, HttpServletRequest request,
+            HttpServletResponse response) {
+        GuestSession current = guestRequests.requireSession(request);
+        RescheduleService.GuestRescheduled done = reschedules.rescheduleForGuest(current, appointmentId,
+                body.startAt(), body.idempotencyKey());
+        GuestSession session = done.session();
+        guestRequests.setSession(request, response, session, left(session.expiresAt()));
+        String language = RequestLanguage.of(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+        return new GuestRescheduleResult(reads.forGuest(session.appointmentIds(), done.appointmentId(), language),
+                appointmentId, manageUrl(linksBaseUrl, done.manageToken()), session.expiresAt());
+    }
+
+    /** EP-108: as EP-106, for the appointment the guest session covers. */
+    @GetMapping("/api/v1/guest/appointments/{appointmentId}/reschedule-slots")
+    PublicSlotsController.SlotList listGuestRescheduleSlots(
+            @PathVariable("appointmentId") @Min(1) Long appointmentId,
+            @Parameter(schema = @Schema(ref = "#/components/schemas/LocalDate"))
+            @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            HttpServletRequest request) {
+        GuestSession session = guestRequests.requireSession(request);
+        return PublicSlotsController.slotList(reschedules.slotsForGuest(session, appointmentId, date));
+    }
+
+    /** EP-109: as EP-107, for the appointment the guest session covers. */
+    @GetMapping("/api/v1/guest/appointments/{appointmentId}/reschedule-availability")
+    PublicSlotsController.Availability getGuestRescheduleAvailability(
+            @PathVariable("appointmentId") @Min(1) Long appointmentId,
+            @Parameter(schema = @Schema(ref = "#/components/schemas/LocalDate"))
+            @RequestParam("from") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @Parameter(schema = @Schema(ref = "#/components/schemas/LocalDate"))
+            @RequestParam("to") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            HttpServletRequest request) {
+        GuestSession session = guestRequests.requireSession(request);
+        return PublicSlotsController.availability(reschedules.availabilityForGuest(session, appointmentId, from, to));
+    }
+
+    /** The cookie's Max-Age: the whole seconds left until the session's expiry, at least one. */
+    private Duration left(Instant expiresAt) {
+        long millis = Duration.between(clock.now(), expiresAt).toMillis();
+        return Duration.ofSeconds(Math.max(1, (millis + 999) / 1000));
     }
 
     /**
