@@ -1,0 +1,88 @@
+{
+  "loading": "Loading…",
+  "status": {
+    "SUBMITTED": "Submitted",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "WITHDRAWN": "Withdrawn"
+  },
+  "setup": {
+    "pending": "Setup pending",
+    "expired": "Link expired"
+  },
+  "field": {
+    "email": "Email",
+    "phone": "Phone",
+    "specialty": "Specialty",
+    "licenceNumber": "Licence number",
+    "wilaya": "Wilaya",
+    "message": "Message"
+  },
+  "queue": {
+    "title": "Applications",
+    "subtitle": "Oldest first. Open one to decide.",
+    "viewLabel": "Which applications",
+    "view": {
+      "submitted": "Submitted",
+      "setup": "Setup pending",
+      "all": "All"
+    },
+    "statusFilter": "Status",
+    "allStatuses": "All statuses",
+    "sent": "Sent",
+    "linkSent": "Link sent",
+    "col": {
+      "applicant": "Applicant",
+      "specialty": "Specialty",
+      "wilaya": "Wilaya",
+      "sent": "Sent",
+      "linkSent": "Link sent",
+      "status": "Status"
+    },
+    "emptyTitle": "Nothing waiting",
+    "emptyBody": "New applications also arrive in the bell.",
+    "emptySetup": "No link waiting"
+  },
+  "review": {
+    "back": "Applications",
+    "applicant": "Applicant",
+    "document": "Document",
+    "checks": "Duplicate checks (run again now)",
+    "sentOn": "Sent",
+    "decided": "Decided",
+    "reason": "Reason",
+    "emailFree": "Email is free",
+    "emailTaken": "Email is now taken",
+    "phoneFree": "Phone is free",
+    "phoneTaken": "Phone is now taken",
+    "licenceFree": "Licence number is free",
+    "licenceTaken": "Licence number is now taken",
+    "view": "View",
+    "download": "Download",
+    "removedOn": "Documents removed on",
+    "removedKept": "Kept: licence number, verified date and verifier.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "withdraw": "Mark withdrawn",
+    "cancel": "Cancel",
+    "refusedTitle": "Approval refused",
+    "refused": {
+      "EMAIL_TAKEN": "This email now belongs to another account, so the account cannot be created. Reject, or ask the applicant to apply with another email.",
+      "PHONE_TAKEN": "This phone number now belongs to another account, so the account cannot be created. Reject, or ask the applicant to apply with another number.",
+      "LICENCE_NUMBER_TAKEN": "This licence number is now registered for another doctor or application. Reject, or ask the applicant."
+    },
+    "notPending": "Someone decided this application first. The page shows its current status.",
+    "rejectTitle": "Reject the application?",
+    "rejectContext": "The applicant gets an email with your reason. They can apply again later.",
+    "rejectReason": "Reason (required, sent to the applicant)",
+    "rejectHelper": "At most {{max}} characters.",
+    "withdrawTitle": "Mark the application withdrawn?",
+    "withdrawContext": "Use this when the applicant asked by email. No email is sent.",
+    "setupTitle": "Approved, setup not completed",
+    "linkSentOn": "Setup link sent",
+    "expiresOn": "expires",
+    "resend": "Resend the setup link",
+    "resendHelp": "A new link (7 days) replaces the old one.",
+    "linkSent": "Link sent"
+  }
+}

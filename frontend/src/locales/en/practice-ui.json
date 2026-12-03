@@ -1,0 +1,23 @@
+{
+  "offering": {
+    "CABINET": "Cabinet",
+    "CLINIC": "Clinic",
+    "VIDEO": "Video",
+    "HOME": "Home"
+  },
+  "blocked": {
+    "openAgenda": "Open the agenda"
+  },
+  "file": {
+    "choose": "Choose a file",
+    "replace": "Replace",
+    "remove": "Remove",
+    "helperDoc": "PDF, JPG or PNG, up to 5 MB",
+    "helperImage": "JPG, PNG or WebP, up to 2 MB",
+    "typeDoc": "File type not accepted. Use PDF, JPG or PNG.",
+    "typeImage": "File type not accepted. Use JPG, PNG or WebP.",
+    "tooLargeDoc": "This file is too large: it must be 5 MB or less.",
+    "tooLargeImage": "Photo too large: it must be 2 MB or less."
+  },
+  "saved": "Saved"
+}

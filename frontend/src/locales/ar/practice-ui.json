@@ -1,0 +1,23 @@
+{
+  "offering": {
+    "CABINET": "عيادة خاصة",
+    "CLINIC": "مصحة",
+    "VIDEO": "فيديو",
+    "HOME": "منزل"
+  },
+  "blocked": {
+    "openAgenda": "افتح الأجندة"
+  },
+  "file": {
+    "choose": "اختر ملفًا",
+    "replace": "استبدال",
+    "remove": "إزالة",
+    "helperDoc": "PDF أو JPG أو PNG، حتى 5 ميغابايت",
+    "helperImage": "JPG أو PNG أو WebP، حتى 2 ميغابايت",
+    "typeDoc": "نوع الملف غير مقبول. استعمل PDF أو JPG أو PNG.",
+    "typeImage": "نوع الملف غير مقبول. استعمل JPG أو PNG أو WebP.",
+    "tooLargeDoc": "الملف كبير جدًا: يجب ألا يتجاوز 5 ميغابايت.",
+    "tooLargeImage": "الصورة كبيرة جدًا: يجب ألا تتجاوز 2 ميغابايت."
+  },
+  "saved": "تم الحفظ"
+}

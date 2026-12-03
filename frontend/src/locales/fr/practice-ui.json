@@ -1,0 +1,23 @@
+{
+  "offering": {
+    "CABINET": "Cabinet",
+    "CLINIC": "Clinique",
+    "VIDEO": "Vidéo",
+    "HOME": "Domicile"
+  },
+  "blocked": {
+    "openAgenda": "Ouvrir l'agenda"
+  },
+  "file": {
+    "choose": "Choisir un fichier",
+    "replace": "Remplacer",
+    "remove": "Retirer",
+    "helperDoc": "PDF, JPG ou PNG, 5 Mo maximum",
+    "helperImage": "JPG, PNG ou WebP, 2 Mo maximum",
+    "typeDoc": "Type de fichier refusé. Utilisez PDF, JPG ou PNG.",
+    "typeImage": "Type de fichier refusé. Utilisez JPG, PNG ou WebP.",
+    "tooLargeDoc": "Fichier trop volumineux : 5 Mo maximum.",
+    "tooLargeImage": "Photo trop volumineuse : 2 Mo maximum."
+  },
+  "saved": "Enregistré"
+}

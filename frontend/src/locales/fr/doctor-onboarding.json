@@ -1,0 +1,38 @@
+{
+  "title": "Vous êtes praticien ?",
+  "subtitle": "Demandez à être référencé. Un administrateur vérifie chaque demande.",
+  "patientBanner": "Vous êtes connecté en tant que patient. Utilisez un autre e-mail et un autre téléphone : le compte praticien est distinct.",
+  "field": {
+    "firstName": "Prénom",
+    "familyName": "Nom",
+    "email": "E-mail",
+    "phone": "Téléphone",
+    "specialty": "Spécialité",
+    "licenceNumber": "Numéro d'autorisation",
+    "wilaya": "Wilaya d'exercice",
+    "document": "CV ou diplôme",
+    "message": "Message (facultatif)"
+  },
+  "help": {
+    "email": "Votre lien d'activation est envoyé ici. Vérifiez-le bien.",
+    "phone": "Numéro de mobile algérien. Il devient le téléphone de votre compte.",
+    "messagePlaceholder": "Ce que l'administrateur doit savoir"
+  },
+  "choose": "Choisir",
+  "noMatch": "Aucun résultat",
+  "listFailed": "Cette liste n'a pas pu être chargée. Rechargez la page.",
+  "send": "Envoyer la demande",
+  "haveAccount": "Déjà praticien ?",
+  "next": {
+    "title": "La suite",
+    "review": "Un administrateur examine vos documents.",
+    "email": "Vous recevez la décision par e-mail.",
+    "setupLink": "Si elle est acceptée, l'e-mail contient un lien pour choisir votre mot de passe, valable 7 jours.",
+    "withdraw": "Pour retirer votre demande, écrivez depuis le même e-mail à",
+    "again": "Si elle est refusée, vous pouvez la déposer à nouveau."
+  },
+  "sent": {
+    "title": "Demande reçue",
+    "backToSearch": "Retour à la recherche"
+  }
+}

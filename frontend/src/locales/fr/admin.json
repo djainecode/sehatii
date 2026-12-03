@@ -1,0 +1,88 @@
+{
+  "loading": "Chargement…",
+  "status": {
+    "SUBMITTED": "Envoyée",
+    "APPROVED": "Acceptée",
+    "REJECTED": "Refusée",
+    "WITHDRAWN": "Retirée"
+  },
+  "setup": {
+    "pending": "Activation en attente",
+    "expired": "Lien expiré"
+  },
+  "field": {
+    "email": "E-mail",
+    "phone": "Téléphone",
+    "specialty": "Spécialité",
+    "licenceNumber": "Numéro d'autorisation",
+    "wilaya": "Wilaya",
+    "message": "Message"
+  },
+  "queue": {
+    "title": "Demandes",
+    "subtitle": "Les plus anciennes d'abord. Ouvrez-en une pour décider.",
+    "viewLabel": "Quelles demandes",
+    "view": {
+      "submitted": "Envoyées",
+      "setup": "Activation en attente",
+      "all": "Toutes"
+    },
+    "statusFilter": "Statut",
+    "allStatuses": "Tous les statuts",
+    "sent": "Envoyée le",
+    "linkSent": "Lien envoyé le",
+    "col": {
+      "applicant": "Demandeur",
+      "specialty": "Spécialité",
+      "wilaya": "Wilaya",
+      "sent": "Envoyée le",
+      "linkSent": "Lien envoyé",
+      "status": "Statut"
+    },
+    "emptyTitle": "Rien en attente",
+    "emptyBody": "Les nouvelles demandes arrivent aussi dans les notifications.",
+    "emptySetup": "Aucun lien en attente"
+  },
+  "review": {
+    "back": "Demandes",
+    "applicant": "Demandeur",
+    "document": "Document",
+    "checks": "Contrôle des doublons (refait maintenant)",
+    "sentOn": "Envoyée le",
+    "decided": "Décidée le",
+    "reason": "Motif",
+    "emailFree": "E-mail libre",
+    "emailTaken": "E-mail désormais pris",
+    "phoneFree": "Téléphone libre",
+    "phoneTaken": "Téléphone désormais pris",
+    "licenceFree": "Numéro d'autorisation libre",
+    "licenceTaken": "Numéro d'autorisation désormais pris",
+    "view": "Voir",
+    "download": "Télécharger",
+    "removedOn": "Documents supprimés le",
+    "removedKept": "Conservés : numéro d'autorisation, date et auteur de la vérification.",
+    "approve": "Accepter",
+    "reject": "Refuser",
+    "withdraw": "Marquer comme retirée",
+    "cancel": "Annuler",
+    "refusedTitle": "Acceptation refusée",
+    "refused": {
+      "EMAIL_TAKEN": "Cet e-mail appartient désormais à un autre compte : le compte ne peut pas être créé. Refusez, ou demandez au demandeur de postuler avec un autre e-mail.",
+      "PHONE_TAKEN": "Ce numéro appartient désormais à un autre compte : le compte ne peut pas être créé. Refusez, ou demandez au demandeur de postuler avec un autre numéro.",
+      "LICENCE_NUMBER_TAKEN": "Ce numéro d'autorisation est désormais enregistré pour un autre médecin ou une autre demande. Refusez, ou contactez le demandeur."
+    },
+    "notPending": "Quelqu'un a déjà statué sur cette demande. La page montre son statut actuel.",
+    "rejectTitle": "Refuser la demande ?",
+    "rejectContext": "Le demandeur reçoit un e-mail avec votre motif. Il pourra postuler à nouveau.",
+    "rejectReason": "Motif (obligatoire, envoyé au demandeur)",
+    "rejectHelper": "{{max}} caractères maximum.",
+    "withdrawTitle": "Marquer la demande comme retirée ?",
+    "withdrawContext": "À utiliser quand le demandeur l'a demandé par e-mail. Aucun e-mail n'est envoyé.",
+    "setupTitle": "Acceptée, activation non terminée",
+    "linkSentOn": "Lien d'activation envoyé le",
+    "expiresOn": "expire le",
+    "resend": "Renvoyer le lien d'activation",
+    "resendHelp": "Un nouveau lien (7 jours) remplace l'ancien.",
+    "linkSent": "Lien envoyé"
+  }
+}

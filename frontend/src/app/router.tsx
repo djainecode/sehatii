@@ -17,17 +17,20 @@ import { SimulatedSmsPage } from '../features/notifications/pages/SimulatedSmsPa
 
 import {
   ProfilePage,
-  DoctorApplicationPage,
-  AgendaPage,
-  ScheduleBuilderPage,
-  OfferingsListPage,
-  OfferingEditPage,
-  ServicesPage,
-  DoctorProfileEditPage,
-  ApplicationsQueuePage,
-  ApplicationReviewPage,
   ReferenceDataPage,
+  DoctorPoliciesPage,
 } from '../features/placeholders';
+
+// Developer 3: the doctor side and admin. Pages load on demand.
+const DoctorApplicationPage = lazy(() => import('../features/doctor-onboarding/pages/ApplicationPage'));
+const ApplicationsQueuePage = lazy(() => import('../features/admin/pages/ApplicationsQueuePage'));
+const ApplicationReviewPage = lazy(() => import('../features/admin/pages/ApplicationReviewPage'));
+const OfferingsListPage = lazy(() => import('../features/doctor-profile/pages/OfferingsListPage'));
+const OfferingEditPage = lazy(() => import('../features/doctor-profile/pages/OfferingEditPage'));
+const ServicesPage = lazy(() => import('../features/doctor-profile/pages/ServicesPage'));
+const DoctorProfileEditPage = lazy(() => import('../features/doctor-profile/pages/ProfileEditPage'));
+const ScheduleBuilderPage = lazy(() => import('../features/doctor-schedule/pages/ScheduleBuilderPage'));
+const AgendaPage = lazy(() => import('../features/doctor-schedule/pages/AgendaPage'));
 
 // Developer 2: the patient side. Pages load on demand.
 const HomePage = lazy(() => import('../features/search/pages/HomePage'));
@@ -99,7 +102,7 @@ export const routes: RouteObject[] = [
       { path: '/setup', element: <SetPasswordPage /> },
       { path: '/reset-password', element: <SetPasswordPage /> },
       { path: '/verify-email', element: <LinkResultPage /> },
-      { path: '/practitioners/apply', element: <DoctorApplicationPage /> },
+      { path: '/practitioners/apply', element: page(<DoctorApplicationPage />) },
 
       // Patient only
       {
@@ -116,22 +119,24 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAuth role="DOCTOR" />,
         children: [
-          { path: '/doctor/agenda', element: <AgendaPage /> },
+          { path: '/doctor/agenda', element: page(<AgendaPage />) },
           { path: '/agenda', element: <Navigate to="/doctor/agenda" replace /> },
 
-          { path: '/doctor/schedule', element: <ScheduleBuilderPage /> },
+          { path: '/doctor/schedule', element: page(<ScheduleBuilderPage />) },
           { path: '/schedule', element: <Navigate to="/doctor/schedule" replace /> },
 
-          { path: '/doctor/offerings', element: <OfferingsListPage /> },
+          { path: '/doctor/offerings', element: page(<OfferingsListPage />) },
           { path: '/offerings', element: <Navigate to="/doctor/offerings" replace /> },
 
-          { path: '/doctor/offerings/:id', element: <OfferingEditPage /> },
-          { path: '/offerings/:id/edit', element: <OfferingEditPage /> },
+          { path: '/doctor/offerings/:id', element: page(<OfferingEditPage />) },
+          { path: '/offerings/:id/edit', element: page(<OfferingEditPage />) },
 
-          { path: '/doctor/services', element: <ServicesPage /> },
+          { path: '/doctor/services', element: page(<ServicesPage />) },
           { path: '/services', element: <Navigate to="/doctor/services" replace /> },
 
-          { path: '/doctor/profile', element: <DoctorProfileEditPage /> },
+          { path: '/doctor/profile', element: page(<DoctorProfileEditPage />) },
+          // DOC-08 is in the later group: its placeholder answers the links from DOC-06 and DOC-09.
+          { path: '/doctor/policies', element: <DoctorPoliciesPage /> },
         ],
       },
 
@@ -139,8 +144,8 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAuth role="ADMIN" />,
         children: [
-          { path: '/admin/applications', element: <ApplicationsQueuePage /> },
-          { path: '/admin/applications/:id', element: <ApplicationReviewPage /> },
+          { path: '/admin/applications', element: page(<ApplicationsQueuePage />) },
+          { path: '/admin/applications/:id', element: page(<ApplicationReviewPage />) },
           { path: '/admin/reference', element: <ReferenceDataPage /> },
         ],
       },

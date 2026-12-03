@@ -1,0 +1,15 @@
+/* Phone: the buttons sit in a sticky bottom bar (DOC-06 "Phone and wide differ in"). */
+.withBar {
+  padding-block-end: calc(var(--touch-target) * 2);
+}
+
+.bar {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  padding-block: var(--mantine-spacing-sm);
+  padding-inline: var(--mantine-spacing-md);
+  background-color: var(--mantine-color-body);
+  border-block-start: 1px solid var(--mantine-color-default-border);
+  z-index: 100;
+}

@@ -1,0 +1,28 @@
+.map {
+  block-size: 260px;
+  inline-size: 100%;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+}
+
+.container {
+  block-size: 100%;
+  inline-size: 100%;
+}
+
+.pin {
+  background: transparent;
+  border: none;
+
+  & span {
+    display: block;
+    inline-size: 28px;
+    block-size: 28px;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    background-color: var(--mantine-primary-color-filled);
+    border: 2px solid var(--mantine-color-white);
+    box-shadow: var(--mantine-shadow-sm);
+  }
+}
