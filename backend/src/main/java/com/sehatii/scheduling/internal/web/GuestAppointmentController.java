@@ -8,6 +8,7 @@ import com.sehatii.scheduling.internal.application.AppointmentReads;
 import com.sehatii.scheduling.internal.application.AppointmentView;
 import com.sehatii.scheduling.internal.application.AppointmentViews;
 import com.sehatii.scheduling.internal.application.BookingService;
+import com.sehatii.scheduling.internal.application.CancellationService;
 import com.sehatii.scheduling.internal.application.GuestBooking;
 import com.sehatii.shared.RateLimit;
 import com.sehatii.shared.RateLimiter;
@@ -35,8 +36,8 @@ import org.springframework.web.bind.annotation.RestController;
  * The guest's appointment (contract 1.1, tag Guest). Slice 7's D2: EP-111, the booking (GST-01, SQ-02, AP-01).
  * Permissions 1.8: no account session (a live one is 403 FORBIDDEN, as on EP-017), CSRF as on every POST, then the
  * limits (3 an hour per phone, 10 per IP) before any field is read, then the engine. D3: EP-114, the appointment under
- * the guest session (GST-02, SHR-04; with slice 1's EP-019 and EP-020 it completes SQ-03). The guest's cancel and
- * reschedule come with slice 8.
+ * the guest session (GST-02, SHR-04; with slice 1's EP-019 and EP-020 it completes SQ-03). Slice 8's D1: EP-122, the
+ * cancel under the guest session (GST-02, AP-05); the reschedule comes with D2.
  */
 @RestController
 class GuestAppointmentController {
@@ -59,15 +60,18 @@ class GuestAppointmentController {
     private final AppointmentReads reads;
     private final GuestRequests guestRequests;
     private final RateLimiter limiter;
+    private final CancellationService cancellations;
     private final String linksBaseUrl;
 
     GuestAppointmentController(BookingService booking, AppointmentViews views, AppointmentReads reads,
-            GuestRequests guestRequests, RateLimiter limiter, @Value("${sehatii.links.base-url}") String linksBaseUrl) {
+            GuestRequests guestRequests, RateLimiter limiter, CancellationService cancellations,
+            @Value("${sehatii.links.base-url}") String linksBaseUrl) {
         this.booking = booking;
         this.views = views;
         this.reads = reads;
         this.guestRequests = guestRequests;
         this.limiter = limiter;
+        this.cancellations = cancellations;
         this.linksBaseUrl = linksBaseUrl;
     }
 
@@ -79,6 +83,20 @@ class GuestAppointmentController {
     AppointmentView getGuestAppointment(@PathVariable("appointmentId") @Min(1) Long appointmentId,
             HttpServletRequest request) {
         GuestSession session = guestRequests.requireSession(request);
+        String language = RequestLanguage.of(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+        return reads.forGuest(session.appointmentIds(), appointmentId, language);
+    }
+
+    /**
+     * EP-122: cancels the appointment the guest session covers (AP-05), as EP-120; the appointment as EP-114 shows it
+     * after the commit. No session, or an expired one, is 401 GUEST_SESSION_EXPIRED; another id is 404. The session
+     * stays as it is: GST-02 shows the cancelled status.
+     */
+    @PostMapping("/api/v1/guest/appointments/{appointmentId}/cancel")
+    AppointmentView cancelGuestAppointment(@PathVariable("appointmentId") @Min(1) Long appointmentId,
+            HttpServletRequest request) {
+        GuestSession session = guestRequests.requireSession(request);
+        cancellations.cancelForGuest(session.appointmentIds(), appointmentId);
         String language = RequestLanguage.of(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
         return reads.forGuest(session.appointmentIds(), appointmentId, language);
     }

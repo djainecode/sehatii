@@ -8,7 +8,8 @@ import java.util.Set;
 /**
  * The actions an appointment allows now, for its patient and for its doctor (S9-31 A): computed from the status, the
  * clock and the offering's policies as in force, so the views tell the truth from slice 7 on, while the calls that
- * perform the actions come with slice 9 (confirm attendance) and slice 8 (the rest), which reuse this class.
+ * perform the actions come with slice 9 (confirm attendance) and slice 8 (the rest), which follow the same rules:
+ * {@link Attendance} and {@link CancelRules} are tested against this class.
  *
  * <p>The patient's ({@code PatientActions}, {@code PatientBlockedReasons}, contract 1.1):
  * <ul>
