@@ -5,6 +5,7 @@ import com.sehatii.scheduling.internal.application.AppointmentReads;
 import com.sehatii.scheduling.internal.application.AppointmentView;
 import com.sehatii.scheduling.internal.application.AppointmentViews;
 import com.sehatii.scheduling.internal.application.BookingService;
+import com.sehatii.scheduling.internal.application.CancellationService;
 import com.sehatii.scheduling.internal.application.PatientBooking;
 import com.sehatii.shared.Caller;
 import com.sehatii.shared.RequestLanguage;
@@ -32,8 +33,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The patient's appointments (contract 1.1, tag Appointments). Slice 7's D1: EP-110, booking for oneself (PAT-01,
- * SQ-01, AP-01); D3: the upcoming list and one appointment (EP-112, EP-113; PAT-02, PAT-03). {@code /patient/**} is
- * PATIENT only; the engine checks APPOINTMENT_BOOK and the reads APPOINTMENT_MANAGE_OWN (permissions 1.8).
+ * SQ-01, AP-01); D3: the upcoming list and one appointment (EP-112, EP-113; PAT-02, PAT-03). Slice 8's D1: the cancel
+ * (EP-120; PAT-03, SQ-04, AP-05). {@code /patient/**} is PATIENT only; the engine checks APPOINTMENT_BOOK, the reads
+ * and the cancel APPOINTMENT_MANAGE_OWN (permissions 1.8).
  */
 @RestController
 class PatientAppointmentController {
@@ -54,11 +56,14 @@ class PatientAppointmentController {
     private final BookingService booking;
     private final AppointmentViews views;
     private final AppointmentReads reads;
+    private final CancellationService cancellations;
 
-    PatientAppointmentController(BookingService booking, AppointmentViews views, AppointmentReads reads) {
+    PatientAppointmentController(BookingService booking, AppointmentViews views, AppointmentReads reads,
+            CancellationService cancellations) {
         this.booking = booking;
         this.views = views;
         this.reads = reads;
+        this.cancellations = cancellations;
     }
 
     /** EP-112: the caller's upcoming appointments, a page at a time (from page 1; 10 a page, 50 at most). */
@@ -79,6 +84,19 @@ class PatientAppointmentController {
     AppointmentView getMyAppointment(@PathVariable("appointmentId") @Min(1) Long appointmentId,
             HttpServletRequest request) {
         Caller caller = Caller.require();
+        String language = RequestLanguage.of(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+        return reads.forPatient(caller.accountId(), appointmentId, language);
+    }
+
+    /**
+     * EP-120: cancels one of the caller's appointments (AP-05), until the start, late inside the window (FR-CAN-06);
+     * the appointment as EP-113 shows it after the commit. No body.
+     */
+    @PostMapping("/api/v1/patient/appointments/{appointmentId}/cancel")
+    AppointmentView cancelMyAppointment(@PathVariable("appointmentId") @Min(1) Long appointmentId,
+            HttpServletRequest request) {
+        Caller caller = Caller.require();
+        cancellations.cancelForPatient(caller.accountId(), appointmentId);
         String language = RequestLanguage.of(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
         return reads.forPatient(caller.accountId(), appointmentId, language);
     }

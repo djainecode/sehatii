@@ -8,8 +8,8 @@ package com.sehatii.scheduling;
  * FR-NTF-06, finding 3).
  *
  * <p>Slice 9's D2 defines it, with the payload module map 1.2 gives it (S9-33 A); slice 8 publishes it, inside the
- * cancellation's transaction (EP-120, EP-122, EP-124, and an admin's cancel-all, AP-09). Until then nothing
- * publishes it.
+ * cancellation's transaction: D1 from EP-120 and EP-122 (by PATIENT or GUEST, reasonKind NONE) and EP-124 (by DOCTOR,
+ * reasonKind WRITTEN); D2 from the reschedule (reasonKind RESCHEDULED). An admin's cancel-all (AP-09) is V1-D.
  *
  * @param appointmentId the cancelled appointment's id
  * @param doctorId the doctor's profile id
