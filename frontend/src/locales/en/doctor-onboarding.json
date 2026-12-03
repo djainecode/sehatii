@@ -1,0 +1,38 @@
+{
+  "title": "Are you a practitioner?",
+  "subtitle": "Apply to be listed. An admin checks every application.",
+  "patientBanner": "You are logged in as a patient. Use a different email and phone: a practitioner account is separate.",
+  "field": {
+    "firstName": "First name",
+    "familyName": "Family name",
+    "email": "Email",
+    "phone": "Phone",
+    "specialty": "Specialty",
+    "licenceNumber": "Licence number",
+    "wilaya": "Wilaya where you practise",
+    "document": "CV or diploma",
+    "message": "Message (optional)"
+  },
+  "help": {
+    "email": "Your setup link is sent here. Check it twice.",
+    "phone": "Algerian mobile number. It becomes your account phone.",
+    "messagePlaceholder": "Anything the admin should know"
+  },
+  "choose": "Choose",
+  "noMatch": "No match",
+  "listFailed": "This list could not be loaded. Reload the page.",
+  "send": "Send application",
+  "haveAccount": "Already a practitioner?",
+  "next": {
+    "title": "What happens next",
+    "review": "An admin reviews your documents.",
+    "email": "You get an email with the decision.",
+    "setupLink": "If approved, the email has a link to set your password, valid 7 days.",
+    "withdraw": "To withdraw your application, write from the same email to",
+    "again": "If it is rejected you can apply again."
+  },
+  "sent": {
+    "title": "Application received",
+    "backToSearch": "Back to search"
+  }
+}

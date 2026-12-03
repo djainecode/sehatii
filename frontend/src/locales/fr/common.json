@@ -104,7 +104,26 @@
     "INTERNAL_ERROR": "Un problème est survenu de notre côté. Réessayez.",
     "network": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
     "unknown": "Une erreur est survenue. Réessayez.",
-    "mockDown": "Le serveur fictif n'est pas lancé. Dans un autre terminal, exécutez : npm run mock (ou lancez les deux avec : npm run dev:all)."
+    "mockDown": "Le serveur fictif n'est pas lancé. Dans un autre terminal, exécutez : npm run mock (ou lancez les deux avec : npm run dev:all).",
+    "LICENCE_NUMBER_TAKEN": "Ce numéro d'autorisation est déjà enregistré.",
+    "EMAIL_TAKEN": "Cet e-mail a déjà un compte. Utilisez un autre e-mail.",
+    "PHONE_TAKEN": "Ce numéro a déjà un compte. Utilisez un autre numéro.",
+    "FILE_TOO_LARGE": "Ce fichier est trop volumineux.",
+    "FILE_TYPE_NOT_ALLOWED": "Ce type de fichier n'est pas accepté.",
+    "APPLICATION_NOT_PENDING": "Quelqu'un a déjà statué sur cette demande. Nous l'avons actualisée.",
+    "DOCUMENTS_REMOVED": "Les documents ont été supprimés après 30 jours.",
+    "SETUP_ALREADY_COMPLETED": "Le lien d'activation a déjà été utilisé.",
+    "OFFERING_TYPE_EXISTS": "Vous avez déjà une offre de ce type.",
+    "OFFERING_HAS_FUTURE_APPOINTMENTS": "Cette offre a des rendez-vous à venir. Annulez-les d'abord.",
+    "SLOT_LENGTH_HAS_APPOINTMENTS": "La durée du créneau ne peut pas changer tant qu'il y a des rendez-vous à venir.",
+    "SLOT_LENGTH_BREAKS_TYPE": "Cette durée de créneau ne convient pas à vos types de consultation.",
+    "TYPE_DURATION_NOT_MULTIPLE": "Cette durée ne convient pas à la durée de créneau de vos offres.",
+    "WINDOW_OVERLAP": "Cette plage chevauche une autre de vos plages. Rien n'a été enregistré.",
+    "WINDOW_HAS_BOOKINGS": "Cette plage a des rendez-vous. Annulez-les d'abord.",
+    "DAY_OFF_HAS_BOOKINGS": "Il y a des rendez-vous ces jours-là. Annulez-les d'abord.",
+    "DAY_OFF_OVERLAP": "Ces jours chevauchent ou touchent des congés existants.",
+    "PUBLIC_PHONE_REQUIRED": "Un numéro de contact public est requis en mode téléphone uniquement.",
+    "VERSION_CONFLICT": "Ceci a changé entre-temps. Nous l'avons rechargé."
   },
   "fieldErrors": {
     "REQUIRED": "Ce champ est obligatoire.",
@@ -116,7 +135,12 @@
     "PHONE_NOT_ACCEPTED": "Ce numéro n'est pas accepté. Utilisez un mobile algérien.",
     "PHONE_TAKEN": "Ce numéro est déjà utilisé.",
     "EMAIL_TAKEN": "Cet e-mail est déjà utilisé.",
-    "unknown": "Cette valeur n'est pas valide."
+    "unknown": "Cette valeur n'est pas valide.",
+    "LICENCE_NUMBER_TAKEN": "Ce numéro d'autorisation est déjà enregistré.",
+    "FILE_TOO_LARGE": "Ce fichier est trop volumineux.",
+    "FILE_TYPE_NOT_ALLOWED": "Type de fichier refusé.",
+    "TYPE_DURATION_NOT_MULTIPLE": "Cette durée ne convient pas à la durée de créneau de vos offres.",
+    "PUBLIC_PHONE_REQUIRED": "Requis en mode téléphone uniquement."
   },
   "otp": {
     "sentTo": "Saisissez le code à 6 chiffres envoyé au",

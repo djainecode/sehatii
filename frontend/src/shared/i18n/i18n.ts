@@ -28,6 +28,7 @@ import frBooking from '../../locales/fr/booking.json';
 import enAppointments from '../../locales/en/appointments.json';
 import arAppointments from '../../locales/ar/appointments.json';
 import frAppointments from '../../locales/fr/appointments.json';
+import { dev3Resources } from '../../locales/dev3';
 
 i18n
   .use(LanguageDetector)
@@ -43,6 +44,7 @@ i18n
         search: enSearch,
         booking: enBooking,
         appointments: enAppointments,
+        ...dev3Resources.en,
       },
       ar: {
         common: arCommon,
@@ -53,6 +55,7 @@ i18n
         search: arSearch,
         booking: arBooking,
         appointments: arAppointments,
+        ...dev3Resources.ar,
       },
       fr: {
         common: frCommon,
@@ -63,6 +66,7 @@ i18n
         search: frSearch,
         booking: frBooking,
         appointments: frAppointments,
+        ...dev3Resources.fr,
       },
     },
     fallbackLng: 'en',

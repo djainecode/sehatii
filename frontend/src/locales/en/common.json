@@ -104,7 +104,26 @@
     "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
     "network": "We could not reach the server. Check your connection and try again.",
     "unknown": "Something went wrong. Please try again.",
-    "mockDown": "The mock server is not running. In another terminal run: npm run mock (or start both with: npm run dev:all)."
+    "mockDown": "The mock server is not running. In another terminal run: npm run mock (or start both with: npm run dev:all).",
+    "LICENCE_NUMBER_TAKEN": "This licence number is already registered.",
+    "EMAIL_TAKEN": "This email already has an account. Use a different email.",
+    "PHONE_TAKEN": "This phone number already has an account. Use a different number.",
+    "FILE_TOO_LARGE": "This file is too large.",
+    "FILE_TYPE_NOT_ALLOWED": "This file type is not accepted.",
+    "APPLICATION_NOT_PENDING": "Someone decided this application first. We refreshed it.",
+    "DOCUMENTS_REMOVED": "The documents were removed after 30 days.",
+    "SETUP_ALREADY_COMPLETED": "The setup link was already used.",
+    "OFFERING_TYPE_EXISTS": "You already have an offering of this type.",
+    "OFFERING_HAS_FUTURE_APPOINTMENTS": "This offering has future appointments. Cancel them first.",
+    "SLOT_LENGTH_HAS_APPOINTMENTS": "The slot length cannot change while there are future appointments.",
+    "SLOT_LENGTH_BREAKS_TYPE": "This slot length does not fit your consultation types.",
+    "TYPE_DURATION_NOT_MULTIPLE": "This duration does not fit the slot length of your offerings.",
+    "WINDOW_OVERLAP": "This window overlaps another of your windows. Nothing was saved.",
+    "WINDOW_HAS_BOOKINGS": "This window has booked appointments. Cancel them first.",
+    "DAY_OFF_HAS_BOOKINGS": "There are booked appointments in these days. Cancel them first.",
+    "DAY_OFF_OVERLAP": "These days overlap or touch days off you already have.",
+    "PUBLIC_PHONE_REQUIRED": "A public contact number is required in phone-only mode.",
+    "VERSION_CONFLICT": "This changed in the meantime. We reloaded it."
   },
   "fieldErrors": {
     "REQUIRED": "This field is required.",
@@ -116,7 +135,12 @@
     "PHONE_NOT_ACCEPTED": "This phone number is not accepted. Use an Algerian mobile number.",
     "PHONE_TAKEN": "This phone number is already used.",
     "EMAIL_TAKEN": "This email is already used.",
-    "unknown": "This value is not valid."
+    "unknown": "This value is not valid.",
+    "LICENCE_NUMBER_TAKEN": "This licence number is already registered.",
+    "FILE_TOO_LARGE": "This file is too large.",
+    "FILE_TYPE_NOT_ALLOWED": "File type not accepted.",
+    "TYPE_DURATION_NOT_MULTIPLE": "This duration does not fit the slot length of your offerings.",
+    "PUBLIC_PHONE_REQUIRED": "Required in phone-only mode."
   },
   "otp": {
     "sentTo": "Enter the 6-digit code sent to",

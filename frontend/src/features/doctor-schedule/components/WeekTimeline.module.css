@@ -1,0 +1,140 @@
+/* CMP-D1. The grid follows the page direction: in Arabic the columns run right to left, Saturday at the right,
+   and the time axis sits at the right edge, because everything here uses logical properties. */
+
+.grid {
+  display: grid;
+  grid-template-columns: 3.5rem repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+}
+
+.head {
+  padding: var(--mantine-spacing-xs);
+  text-align: center;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  border-block-end: 1px solid var(--mantine-color-default-border);
+  border-inline-start: 1px solid var(--mantine-color-default-border);
+  background-color: var(--mantine-color-gray-0);
+}
+
+.corner {
+  border-block-end: 1px solid var(--mantine-color-default-border);
+  background-color: var(--mantine-color-gray-0);
+}
+
+.axis {
+  position: relative;
+}
+
+.hour {
+  position: absolute;
+  inset-inline: 0;
+  padding-inline: 4px;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+  transform: translateY(-50%);
+  text-align: center;
+}
+
+.column {
+  position: relative;
+  border-inline-start: 1px solid var(--mantine-color-default-border);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--hour-px) - 1px),
+    var(--mantine-color-gray-2) calc(var(--hour-px) - 1px),
+    var(--mantine-color-gray-2) var(--hour-px)
+  );
+  cursor: default;
+
+  &[data-clickable] {
+    cursor: copy;
+  }
+}
+
+.dayOff {
+  background-color: var(--mantine-color-gray-1);
+  background-image: repeating-linear-gradient(135deg, var(--mantine-color-gray-4) 0 1px, transparent 1px 8px);
+}
+
+.dayOffLabel {
+  position: absolute;
+  inset-block-start: var(--mantine-spacing-xs);
+  inset-inline: 0;
+  text-align: center;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+}
+
+.band {
+  position: absolute;
+  inset-inline: 2px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  padding: 2px 4px;
+  font-size: var(--mantine-font-size-xs);
+  overflow: hidden;
+  text-align: start;
+  color: var(--mantine-color-text);
+
+  &[data-state='selected'] {
+    border: 3px solid var(--mantine-primary-color-filled);
+  }
+
+  &[data-state='other'] {
+    border-style: dashed;
+    opacity: 0.6;
+    filter: grayscale(1);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 1px;
+  }
+}
+
+.lock {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 700;
+  background-color: var(--mantine-color-body);
+  border-radius: var(--mantine-radius-xs);
+  padding-inline: 2px;
+}
+
+.block {
+  position: absolute;
+  inset-inline: 6px;
+  border-radius: var(--mantine-radius-sm);
+  border: 1px solid var(--mantine-primary-color-filled);
+  background-color: var(--mantine-color-body);
+  padding: 1px 4px;
+  font-size: var(--mantine-font-size-xs);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: start;
+  z-index: 1;
+
+  &[data-cancelled] {
+    border-style: dashed;
+    color: var(--mantine-color-dimmed);
+    text-decoration: line-through;
+  }
+
+  &[data-selected] {
+    border-width: 3px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 1px;
+  }
+}

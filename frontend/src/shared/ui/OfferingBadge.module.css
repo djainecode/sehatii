@@ -1,0 +1,57 @@
+/* CMP-D2: an offering type is never told by colour alone. Each type has its own pattern:
+   none = cabinet, hatch = clinic, dots = video, cross = home. The week grid (CMP-D1) reuses these classes. */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding-block: 2px;
+  padding-inline: var(--mantine-spacing-xs);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  background-color: var(--mantine-color-body);
+
+  &[data-selected] {
+    border-color: var(--mantine-primary-color-filled);
+    border-width: 2px;
+  }
+
+  &[data-off] {
+    border-style: dashed;
+    color: var(--mantine-color-dimmed);
+  }
+}
+
+.swatch {
+  display: inline-block;
+  inline-size: 14px;
+  block-size: 14px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.CABINET {
+  background-color: var(--mantine-color-teal-1);
+}
+
+.CLINIC {
+  background-color: var(--mantine-color-blue-1);
+  background-image: repeating-linear-gradient(45deg, var(--mantine-color-blue-4) 0 1px, transparent 1px 6px);
+}
+
+.VIDEO {
+  background-color: var(--mantine-color-violet-1);
+  background-image: radial-gradient(var(--mantine-color-violet-5) 1px, transparent 1.5px);
+  background-size: 6px 6px;
+}
+
+.HOME {
+  background-color: var(--mantine-color-orange-1);
+  background-image:
+    repeating-linear-gradient(0deg, var(--mantine-color-orange-4) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(90deg, var(--mantine-color-orange-4) 0 1px, transparent 1px 7px);
+}

@@ -117,20 +117,20 @@ describe('one router, one session', () => {
   it('a doctor logs in and lands on /doctor/agenda', async () => {
     const router = await logInAs('DOCTOR');
     await waitFor(() => expect(router.state.location.pathname).toBe('/doctor/agenda'));
-    expect(await screen.findByText('Agenda (Day & Week)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Agenda' })).toBeInTheDocument();
   });
 
   it('an admin logs in and lands on /admin/applications', async () => {
     const router = await logInAs('ADMIN');
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/applications'));
-    expect(await screen.findByText('Applications Queue')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Applications' })).toBeInTheDocument();
   });
 
   it('a patient opening /doctor/agenda sees the 403 page', async () => {
     backend.me = account('PATIENT');
     const router = renderApp('/doctor/agenda');
     expect(await screen.findByText('Not available for your account')).toBeInTheDocument();
-    expect(screen.queryByText('Agenda (Day & Week)')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Agenda' })).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/doctor/agenda');
   });
 
