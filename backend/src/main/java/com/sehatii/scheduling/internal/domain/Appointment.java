@@ -31,7 +31,9 @@ import java.util.UUID;
  * price, the address of a home visit, the timestamps, the cancellation columns read by the view). The reminder
  * timestamps stay unmapped for good: JB-02 writes them in SQL (slice 9's D3, {@code ReminderStore}), so no save of an
  * appointment writes them back and the job never races a user's change. The completion and no-show timestamps and the
- * extra details (D7, V1-D) stay unmapped until the slice that writes them.
+ * extra details (D7, V1-D) stay unmapped until the slice that writes them. Slice 8's D2 maps
+ * {@code replaces_appointment_id}, which the reschedule's new row carries from its insert (AP-06) and its retry reads
+ * back (CV-12); {@code replaced_by_appointment_id} on the old row is written in SQL ({@code TransitionStore}).
  * {@code created_at} and {@code updated_at} are written from the injected clock, not the database's default.
  */
 @Entity
@@ -119,6 +121,9 @@ public class Appointment {
 
     @Column(name = "cancel_window_hours")
     private Short cancelWindowHours;
+
+    @Column(name = "replaces_appointment_id")
+    private Long replacesAppointmentId;
 
     @Column(name = "replaced_by_appointment_id")
     private Long replacedByAppointmentId;
@@ -248,6 +253,40 @@ public class Appointment {
                 && createdAt != null && createdAt.isAfter(now.minus(window));
     }
 
+    /**
+     * AP-06: this new appointment replaces {@code oldAppointmentId} ({@code replaces_appointment_id}), set before its
+     * insert. Returns this appointment.
+     */
+    public Appointment replacing(long oldAppointmentId) {
+        if (id != null) {
+            throw new IllegalStateException("an appointment's replacement link is set before its insert");
+        }
+        this.replacesAppointmentId = oldAppointmentId;
+        return this;
+    }
+
+    /**
+     * Whether a patient's retry of EP-121 with this appointment's key asks for the same reschedule (CV-12): this is the
+     * new appointment that replaced {@code oldAppointmentId}, for the same account and the same start.
+     */
+    public boolean sameAccountReschedule(long accountId, long oldAppointmentId, Instant startAt) {
+        return origin == Origin.ACCOUNT && patientAccountId != null && patientAccountId == accountId
+                && replacesAppointmentId != null && replacesAppointmentId == oldAppointmentId
+                && this.startAt.equals(startAt);
+    }
+
+    /**
+     * Whether a guest's retry of EP-123 with this appointment's key asks for the same reschedule (CV-12, as EP-111's
+     * replay): this is the new appointment that replaced {@code oldAppointmentId}, a guest's, with the same normalized
+     * phone and start, made less than {@code window} before {@code now}.
+     */
+    public boolean sameGuestReschedule(String phoneE164, long oldAppointmentId, Instant startAt, Instant now,
+            Duration window) {
+        return origin == Origin.GUEST && Objects.equals(guestPhone, phoneE164) && replacesAppointmentId != null
+                && replacesAppointmentId == oldAppointmentId && this.startAt.equals(startAt) && createdAt != null
+                && createdAt.isAfter(now.minus(window));
+    }
+
     /** Whether a retry with this appointment's key asks for the same booking (CV-12): the same caller and content. */
     public boolean sameAccountBooking(long accountId, long offeringId, Long typeId, Instant startAt) {
         return origin == Origin.ACCOUNT && patientAccountId != null && patientAccountId == accountId
@@ -345,6 +384,10 @@ public class Appointment {
 
     public Boolean getCancelLate() {
         return cancelLate;
+    }
+
+    public Long getReplacesAppointmentId() {
+        return replacesAppointmentId;
     }
 
     public Long getReplacedByAppointmentId() {

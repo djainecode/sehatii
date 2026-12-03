@@ -7,6 +7,7 @@ import com.sehatii.scheduling.internal.application.AppointmentViews;
 import com.sehatii.scheduling.internal.application.BookingService;
 import com.sehatii.scheduling.internal.application.CancellationService;
 import com.sehatii.scheduling.internal.application.PatientBooking;
+import com.sehatii.scheduling.internal.application.RescheduleService;
 import com.sehatii.shared.Caller;
 import com.sehatii.shared.RequestLanguage;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -19,8 +20,10 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,8 +37,9 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The patient's appointments (contract 1.1, tag Appointments). Slice 7's D1: EP-110, booking for oneself (PAT-01,
  * SQ-01, AP-01); D3: the upcoming list and one appointment (EP-112, EP-113; PAT-02, PAT-03). Slice 8's D1: the cancel
- * (EP-120; PAT-03, SQ-04, AP-05). {@code /patient/**} is PATIENT only; the engine checks APPOINTMENT_BOOK, the reads
- * and the cancel APPOINTMENT_MANAGE_OWN (permissions 1.8).
+ * (EP-120; PAT-03, SQ-04, AP-05). Slice 8's D2: the reschedule (EP-121; SHR-10, SQ-05, AP-06) and its slot lists
+ * (EP-106, EP-107; S9-26 B). {@code /patient/**} is PATIENT only; the engine checks APPOINTMENT_BOOK, the reads, the
+ * cancel, the reschedule and its lists APPOINTMENT_MANAGE_OWN (permissions 1.8).
  */
 @RestController
 class PatientAppointmentController {
@@ -53,17 +57,27 @@ class PatientAppointmentController {
     record BookingResult(AppointmentView appointment, List<String> channelsUsed) {
     }
 
+    /** EP-121's and EP-123's body (contract 1.1, {@code RescheduleRequest}). */
+    record RescheduleRequest(@NotNull Instant startAt, @NotNull UUID idempotencyKey) {
+    }
+
+    /** EP-121's answer (contract 1.1, {@code RescheduleResult}). */
+    record RescheduleResult(AppointmentView appointment, long previousAppointmentId) {
+    }
+
     private final BookingService booking;
     private final AppointmentViews views;
     private final AppointmentReads reads;
     private final CancellationService cancellations;
+    private final RescheduleService reschedules;
 
     PatientAppointmentController(BookingService booking, AppointmentViews views, AppointmentReads reads,
-            CancellationService cancellations) {
+            CancellationService cancellations, RescheduleService reschedules) {
         this.booking = booking;
         this.views = views;
         this.reads = reads;
         this.cancellations = cancellations;
+        this.reschedules = reschedules;
     }
 
     /** EP-112: the caller's upcoming appointments, a page at a time (from page 1; 10 a page, 50 at most). */
@@ -99,6 +113,44 @@ class PatientAppointmentController {
         cancellations.cancelForPatient(caller.accountId(), appointmentId);
         String language = RequestLanguage.of(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
         return reads.forPatient(caller.accountId(), appointmentId, language);
+    }
+
+    /**
+     * EP-121: reschedules one of the caller's appointments (AP-06) to {@code startAt}, on the same doctor, offering
+     * and type; the new appointment as EP-113 shows it after the commit, and the old one's id. A retry with the same
+     * key and start answers the same new appointment (200, CV-12).
+     */
+    @PostMapping("/api/v1/patient/appointments/{appointmentId}/reschedule")
+    RescheduleResult rescheduleMyAppointment(@PathVariable("appointmentId") @Min(1) Long appointmentId,
+            @Valid @RequestBody RescheduleRequest body, HttpServletRequest request) {
+        Caller caller = Caller.require();
+        RescheduleService.Rescheduled done = reschedules.rescheduleForPatient(caller.accountId(), appointmentId,
+                body.startAt(), body.idempotencyKey());
+        String language = RequestLanguage.of(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
+        return new RescheduleResult(reads.forPatient(caller.accountId(), done.appointmentId(), language),
+                appointmentId);
+    }
+
+    /** EP-106: the free starts on one date to reschedule one of the caller's appointments to (S4-13). */
+    @GetMapping("/api/v1/patient/appointments/{appointmentId}/reschedule-slots")
+    PublicSlotsController.SlotList listMyRescheduleSlots(@PathVariable("appointmentId") @Min(1) Long appointmentId,
+            @Parameter(schema = @Schema(ref = "#/components/schemas/LocalDate"))
+            @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        Caller caller = Caller.require();
+        return PublicSlotsController.slotList(reschedules.slotsForPatient(caller.accountId(), appointmentId, date));
+    }
+
+    /** EP-107: the number of free starts per date to reschedule one of the caller's appointments to. */
+    @GetMapping("/api/v1/patient/appointments/{appointmentId}/reschedule-availability")
+    PublicSlotsController.Availability getMyRescheduleAvailability(
+            @PathVariable("appointmentId") @Min(1) Long appointmentId,
+            @Parameter(schema = @Schema(ref = "#/components/schemas/LocalDate"))
+            @RequestParam("from") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @Parameter(schema = @Schema(ref = "#/components/schemas/LocalDate"))
+            @RequestParam("to") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        Caller caller = Caller.require();
+        return PublicSlotsController.availability(
+                reschedules.availabilityForPatient(caller.accountId(), appointmentId, from, to));
     }
 
     /**

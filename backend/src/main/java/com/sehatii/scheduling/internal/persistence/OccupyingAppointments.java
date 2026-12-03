@@ -54,6 +54,19 @@ public class OccupyingAppointments {
         return byDoctor;
     }
 
+    /**
+     * The doctor's occupying appointments overlapping [from, to), leaving one appointment out: the one being
+     * rescheduled, whose own occupancy the reschedule slot lists ignore (S4-13; EP-106 to EP-109).
+     */
+    public List<SlotGrid.Taken> overlappingExcept(long doctorId, Instant from, Instant to, long leftOutAppointmentId) {
+        return jdbc.query("select start_at, end_at from scheduling.appointment where doctor_id = ? and status in ("
+                + OCCUPYING + ") and start_at < ? and end_at > ? and id <> ? order by start_at",
+                (rs, n) -> new SlotGrid.Taken(rs.getObject(1, OffsetDateTime.class).toInstant(),
+                        rs.getObject(2, OffsetDateTime.class).toInstant()),
+                doctorId, OffsetDateTime.ofInstant(to, ZoneOffset.UTC), OffsetDateTime.ofInstant(from, ZoneOffset.UTC),
+                leftOutAppointmentId);
+    }
+
     /** The doctor's occupying appointments overlapping [from, to). */
     public List<SlotGrid.Taken> overlapping(long doctorId, Instant from, Instant to) {
         return jdbc.query("select start_at, end_at from scheduling.appointment where doctor_id = ? and status in ("

@@ -14,8 +14,9 @@ import org.springframework.stereotype.Component;
  * an {@code Appointment} loaded before it and saved after it fails its version check instead of writing the old status
  * back. The history row and the event are the caller's, in the same transaction.
  *
- * <p>D1 writes AP-05 and AP-07. D2's reschedule reuses the patient's side with reason kind RESCHEDULED; an admin's
- * cancel-all (AP-09, V1-D) would reuse the doctor's side with ADMIN.
+ * <p>D1 writes AP-05 and AP-07. D2's reschedule (AP-06) reuses the patient's side with reason kind RESCHEDULED, then
+ * links the old row to the new one with {@link #markReplacedBy}; an admin's cancel-all (AP-09, V1-D) would reuse the
+ * doctor's side with ADMIN.
  */
 @Component
 public class TransitionStore {
@@ -38,6 +39,21 @@ public class TransitionStore {
                 + " cancelled_by = 'PATIENT', cancel_reason_kind = ?, cancel_reason = null, cancel_late = ?,"
                 + " cancel_window_hours = ?, updated_at = ?, version = version + 1 where id = ? and status ="
                 + " 'CONFIRMED' and start_at > ?", at, reasonKind, late, windowHours, at, appointmentId, at) == 1;
+    }
+
+    /**
+     * AP-06's last write: the old row, cancelled by {@link #cancelForPatientSide} with RESCHEDULED in this transaction,
+     * points to the appointment that replaces it. It runs after the new row's insert, because
+     * {@code replaced_by_appointment_id} references it; the old row has to be cancelled before that insert, or the
+     * exclusion constraint (and, for a guest, BR-07's index) would refuse the new row (BR-18). True if this call set
+     * it.
+     */
+    public boolean markReplacedBy(long oldAppointmentId, long newAppointmentId, Instant now) {
+        OffsetDateTime at = OffsetDateTime.ofInstant(now, ZoneOffset.UTC);
+        return jdbc.update("update scheduling.appointment set replaced_by_appointment_id = ?, updated_at = ?,"
+                + " version = version + 1 where id = ? and status = 'CANCELLED_BY_PATIENT' and cancel_reason_kind ="
+                + " 'RESCHEDULED' and replaced_by_appointment_id is null", newAppointmentId, at,
+                oldAppointmentId) == 1;
     }
 
     /**

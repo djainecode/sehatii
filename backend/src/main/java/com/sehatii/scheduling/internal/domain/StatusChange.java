@@ -32,6 +32,18 @@ public record StatusChange(long appointmentId, AppointmentStatus from, Appointme
                 accountId == null ? "GUEST" : "PATIENT", accountId, "NONE", null, late, windowHours, at);
     }
 
+    /**
+     * AP-06's row for the old appointment (DR-10): the patient (with the account) or the guest ({@code accountId}
+     * null) rescheduled it, reason kind RESCHEDULED, with the late flag and the window in force at that moment, as a
+     * cancel stores them (BR-17: "Rescheduling inside the window is recorded as late"). The new appointment's row is
+     * AP-01's ({@link #bookedByPatient}, {@link #bookedByGuest}).
+     */
+    public static StatusChange rescheduledByPatientSide(long appointmentId, Long accountId, boolean late,
+            int windowHours, Instant at) {
+        return new StatusChange(appointmentId, AppointmentStatus.CONFIRMED, AppointmentStatus.CANCELLED_BY_PATIENT,
+                accountId == null ? "GUEST" : "PATIENT", accountId, "RESCHEDULED", null, late, windowHours, at);
+    }
+
     /** AP-07's row: the doctor cancelled with a written reason; never late (BR-17). */
     public static StatusChange cancelledByDoctor(long appointmentId, long accountId, String reason, Instant at) {
         return new StatusChange(appointmentId, AppointmentStatus.CONFIRMED, AppointmentStatus.CANCELLED_BY_DOCTOR,

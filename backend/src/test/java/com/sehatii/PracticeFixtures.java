@@ -371,9 +371,17 @@ public final class PracticeFixtures {
     /**
      * Deletes the doctors this fixture created, their appointments, history, snapshot and search rows first; since
      * slice 9's D1, also notification's rows about them that {@link WebTestSupport.Accounts#deleteCreated} doesn't
-     * reach: the deliveries to guests' profiles and the doctors' {@code doctor_channels}.
+     * reach: the deliveries to guests' profiles and the doctors' {@code doctor_channels}. Since slice 8's D2, a
+     * reschedule links its two appointments both ways ({@code replaces_appointment_id} and
+     * {@code replaced_by_appointment_id}, foreign keys to the same table), so those links are cleared first and each
+     * appointment can then be deleted on its own.
      */
     public void deleteCreated() {
+        for (Doctor d : created) {
+            jdbc.update("update scheduling.appointment set replaces_appointment_id = null, replaced_by_appointment_id"
+                    + " = null where doctor_id = ? and (replaces_appointment_id is not null or"
+                    + " replaced_by_appointment_id is not null)", d.doctorId());
+        }
         for (Long id : profiles) {
             jdbc.update("delete from notification.delivery where recipient_kind = 'PROFILE' and recipient_id = ?", id);
         }
