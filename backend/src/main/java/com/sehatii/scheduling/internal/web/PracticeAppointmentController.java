@@ -3,6 +3,7 @@ package com.sehatii.scheduling.internal.web;
 import com.sehatii.scheduling.internal.application.Agenda;
 import com.sehatii.scheduling.internal.application.AppointmentReads;
 import com.sehatii.scheduling.internal.application.CancellationService;
+import com.sehatii.scheduling.internal.application.MarkService;
 import com.sehatii.scheduling.internal.application.PracticeAppointment;
 import com.sehatii.shared.Caller;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,8 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The doctor's agenda (contract 1.1, tag Practice; DOC-02): slice 7's D3, EP-115 and EP-116. {@code /practice/**} is
  * DOCTOR only, the reads check AGENDA_VIEW, and every id belongs to the caller's doctor (OWN-03: 404 otherwise). Slice
- * 8's D1: the cancel with a reason (EP-124, AP-07), which checks AGENDA_MANAGE. Marking attended and no-show come with
- * D3; the move is the depth (S9-35 A).
+ * 8's D1: the cancel with a reason (EP-124, AP-07), which checks AGENDA_MANAGE. D3: marking attended (EP-126, AP-02)
+ * and no-show (EP-127, AP-04), which check APPOINTMENT_MARK. The move is the depth (S9-35 A).
  */
 @RestController
 class PracticeAppointmentController {
@@ -36,10 +37,12 @@ class PracticeAppointmentController {
 
     private final AppointmentReads reads;
     private final CancellationService cancellations;
+    private final MarkService marks;
 
-    PracticeAppointmentController(AppointmentReads reads, CancellationService cancellations) {
+    PracticeAppointmentController(AppointmentReads reads, CancellationService cancellations, MarkService marks) {
         this.reads = reads;
         this.cancellations = cancellations;
+        this.marks = marks;
     }
 
     /**
@@ -75,6 +78,28 @@ class PracticeAppointmentController {
             @RequestBody DoctorCancelRequest body, HttpServletRequest request) {
         Caller caller = Caller.require();
         cancellations.cancelForDoctor(caller.accountId(), appointmentId, body.reason(), request.getRemoteAddr());
+        return reads.forDoctor(caller.accountId(), appointmentId);
+    }
+
+    /**
+     * EP-126: marks one of the doctor's appointments attended (AP-02), from the start on until JB-03 has completed it;
+     * the {@code PracticeAppointment} after the commit, COMPLETED.
+     */
+    @PostMapping("/api/v1/practice/appointments/{appointmentId}/mark-attended")
+    PracticeAppointment markAttended(@PathVariable("appointmentId") @Min(1) Long appointmentId) {
+        Caller caller = Caller.require();
+        marks.markAttended(caller.accountId(), appointmentId);
+        return reads.forDoctor(caller.accountId(), appointmentId);
+    }
+
+    /**
+     * EP-127: marks one of the doctor's appointments as a no-show (AP-04), from the start until 24 hours after the end
+     * (BR-20); the {@code PracticeAppointment} after the commit, NO_SHOW.
+     */
+    @PostMapping("/api/v1/practice/appointments/{appointmentId}/mark-no-show")
+    PracticeAppointment markNoShow(@PathVariable("appointmentId") @Min(1) Long appointmentId) {
+        Caller caller = Caller.require();
+        marks.markNoShow(caller.accountId(), appointmentId);
         return reads.forDoctor(caller.accountId(), appointmentId);
     }
 }
