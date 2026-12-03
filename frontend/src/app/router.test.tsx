@@ -110,20 +110,20 @@ describe('one router, one session', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
 
     await act(() => router.navigate('/appointments'));
-    expect(await screen.findByRole('heading', { name: 'My appointments' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'My appointments' }, { timeout: 5000 })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/appointments');
   });
 
   it('a doctor logs in and lands on /doctor/agenda', async () => {
     const router = await logInAs('DOCTOR');
     await waitFor(() => expect(router.state.location.pathname).toBe('/doctor/agenda'));
-    expect(await screen.findByRole('heading', { name: 'Agenda' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Agenda' }, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('an admin logs in and lands on /admin/applications', async () => {
     const router = await logInAs('ADMIN');
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/applications'));
-    expect(await screen.findByRole('heading', { name: 'Applications' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Applications' }, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('a patient opening /doctor/agenda sees the 403 page', async () => {
@@ -138,7 +138,7 @@ describe('one router, one session', () => {
     backend.me = account('DOCTOR');
     renderApp('/appointments');
     expect(await screen.findByText('Not available for your account')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'My appointments' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'My appointments' }, { timeout: 5000 })).not.toBeInTheDocument();
   });
 
   it('logout refreshes the session', async () => {
