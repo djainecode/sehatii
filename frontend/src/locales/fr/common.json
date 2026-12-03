@@ -13,7 +13,14 @@
     "language": "Langue",
     "menu": "Menu",
     "agenda": "Agenda",
-    "profile": "Profil"
+    "profile": "Profil",
+    "dashboard": "Tableau de bord",
+    "applications": "Demandes",
+    "users": "Médecins et utilisateurs",
+    "reference": "Données de référence",
+    "services": "Catalogue des services",
+    "audit": "Journal d'audit",
+    "policies": "Règles"
   },
   "footer": {
     "practitioner": "Vous êtes praticien ?",
@@ -123,7 +130,14 @@
     "DAY_OFF_HAS_BOOKINGS": "Il y a des rendez-vous ces jours-là. Annulez-les d'abord.",
     "DAY_OFF_OVERLAP": "Ces jours chevauchent ou touchent des congés existants.",
     "PUBLIC_PHONE_REQUIRED": "Un numéro de contact public est requis en mode téléphone uniquement.",
-    "VERSION_CONFLICT": "Ceci a changé entre-temps. Nous l'avons rechargé."
+    "VERSION_CONFLICT": "Ceci a changé entre-temps. Nous l'avons rechargé.",
+    "CODE_TAKEN": "Ce code est déjà utilisé.",
+    "CSV_INVALID": "Ce fichier n'est pas un CSV valide pour cette liste.",
+    "SETTING_LIMIT_IN_USE": "Un médecin utilise encore cette valeur.",
+    "SETTING_VALUE_NOT_ALLOWED": "Cette valeur n'est pas autorisée.",
+    "CANNOT_SUSPEND_SELF": "Vous ne pouvez pas suspendre votre propre compte.",
+    "MODE_SWITCH_BLOCKED": "Des rendez-vous à venir bloquent ce changement.",
+    "DEFAULT_SLOT_LENGTH_BLOCKED": "Des rendez-vous réservés bloquent cette durée de créneau."
   },
   "fieldErrors": {
     "REQUIRED": "Ce champ est obligatoire.",

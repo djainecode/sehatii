@@ -13,7 +13,14 @@
     "language": "Language",
     "menu": "Menu",
     "agenda": "Agenda",
-    "profile": "Profile"
+    "profile": "Profile",
+    "dashboard": "Dashboard",
+    "applications": "Applications",
+    "users": "Doctors and users",
+    "reference": "Reference data",
+    "services": "Service catalog",
+    "audit": "Audit log",
+    "policies": "Policies"
   },
   "footer": {
     "practitioner": "Are you a practitioner?",
@@ -123,7 +130,14 @@
     "DAY_OFF_HAS_BOOKINGS": "There are booked appointments in these days. Cancel them first.",
     "DAY_OFF_OVERLAP": "These days overlap or touch days off you already have.",
     "PUBLIC_PHONE_REQUIRED": "A public contact number is required in phone-only mode.",
-    "VERSION_CONFLICT": "This changed in the meantime. We reloaded it."
+    "VERSION_CONFLICT": "This changed in the meantime. We reloaded it.",
+    "CODE_TAKEN": "This code is already used.",
+    "CSV_INVALID": "The file isn't a valid CSV for this list.",
+    "SETTING_LIMIT_IN_USE": "A doctor still uses this value.",
+    "SETTING_VALUE_NOT_ALLOWED": "This value isn't allowed.",
+    "CANNOT_SUSPEND_SELF": "You can't suspend your own account.",
+    "MODE_SWITCH_BLOCKED": "Future appointments block this switch.",
+    "DEFAULT_SLOT_LENGTH_BLOCKED": "Booked appointments block this slot length."
   },
   "fieldErrors": {
     "REQUIRED": "This field is required.",

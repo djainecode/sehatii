@@ -15,11 +15,7 @@ import { SetPasswordPage } from '../features/auth/pages/SetPasswordPage';
 import { LinkResultPage } from '../features/auth/pages/LinkResultPage';
 import { SimulatedSmsPage } from '../features/notifications/pages/SimulatedSmsPage';
 
-import {
-  ProfilePage,
-  ReferenceDataPage,
-  DoctorPoliciesPage,
-} from '../features/placeholders';
+import { ProfilePage } from '../features/placeholders';
 
 // Developer 3: the doctor side and admin. Pages load on demand.
 const DoctorApplicationPage = lazy(() => import('../features/doctor-onboarding/pages/ApplicationPage'));
@@ -31,6 +27,13 @@ const ServicesPage = lazy(() => import('../features/doctor-profile/pages/Service
 const DoctorProfileEditPage = lazy(() => import('../features/doctor-profile/pages/ProfileEditPage'));
 const ScheduleBuilderPage = lazy(() => import('../features/doctor-schedule/pages/ScheduleBuilderPage'));
 const AgendaPage = lazy(() => import('../features/doctor-schedule/pages/AgendaPage'));
+const AddAppointmentPage = lazy(() => import('../features/doctor-schedule/pages/AddAppointmentPage'));
+const DoctorPoliciesPage = lazy(() => import('../features/doctor-profile/pages/PoliciesPage'));
+const AdminDashboardPage = lazy(() => import('../features/admin/pages/DashboardPage'));
+const UsersPage = lazy(() => import('../features/admin/pages/UsersPage'));
+const ReferenceDataPage = lazy(() => import('../features/admin/pages/ReferenceDataPage'));
+const ServiceCatalogPage = lazy(() => import('../features/admin/pages/ServiceCatalogPage'));
+const AuditLogPage = lazy(() => import('../features/admin/pages/AuditLogPage'));
 
 // Developer 2: the patient side. Pages load on demand.
 const HomePage = lazy(() => import('../features/search/pages/HomePage'));
@@ -121,6 +124,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/doctor/agenda', element: page(<AgendaPage />) },
           { path: '/agenda', element: <Navigate to="/doctor/agenda" replace /> },
+          { path: '/doctor/appointments/new', element: page(<AddAppointmentPage />) },
 
           { path: '/doctor/schedule', element: page(<ScheduleBuilderPage />) },
           { path: '/schedule', element: <Navigate to="/doctor/schedule" replace /> },
@@ -135,8 +139,8 @@ export const routes: RouteObject[] = [
           { path: '/services', element: <Navigate to="/doctor/services" replace /> },
 
           { path: '/doctor/profile', element: page(<DoctorProfileEditPage />) },
-          // DOC-08 is in the later group: its placeholder answers the links from DOC-06 and DOC-09.
-          { path: '/doctor/policies', element: <DoctorPoliciesPage /> },
+          { path: '/doctor/policies', element: page(<DoctorPoliciesPage />) },
+          { path: '/policies', element: <Navigate to="/doctor/policies" replace /> },
         ],
       },
 
@@ -146,7 +150,12 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/admin/applications', element: page(<ApplicationsQueuePage />) },
           { path: '/admin/applications/:id', element: page(<ApplicationReviewPage />) },
-          { path: '/admin/reference', element: <ReferenceDataPage /> },
+          { path: '/admin', element: page(<AdminDashboardPage />) },
+          { path: '/admin/dashboard', element: <Navigate to="/admin" replace /> },
+          { path: '/admin/users', element: page(<UsersPage />) },
+          { path: '/admin/reference', element: page(<ReferenceDataPage />) },
+          { path: '/admin/services', element: page(<ServiceCatalogPage />) },
+          { path: '/admin/audit', element: page(<AuditLogPage />) },
         ],
       },
 

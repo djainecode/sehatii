@@ -1,0 +1,113 @@
+{
+  "title": "Policies",
+  "subtitle": "How patients book you, cancel and see your profile. Each card saves on its own.",
+  "loading": "Loading…",
+  "save": "Save",
+  "defaultMark": "(default)",
+  "auditNote": "Every change is applied to new bookings and written to the audit log.",
+  "hours_one": "{{count}} hour",
+  "hours_other": "{{count}} hours",
+  "weeks_one": "{{count}} week",
+  "weeks_other": "{{count}} weeks",
+  "minutes_one": "{{count}} minute",
+  "minutes_other": "{{count}} minutes",
+  "mode": {
+    "title": "Booking mode",
+    "help": "Choose whether patients book online or call you.",
+    "current": "Current mode:",
+    "value": {
+      "APPOINTMENTS": "Online appointments",
+      "PHONE_ONLY": "Phone only"
+    },
+    "explain": {
+      "APPOINTMENTS": "Patients pick a free time in your schedule and book online.",
+      "PHONE_ONLY": "Your profile shows your public number. Patients call you; nobody books online."
+    },
+    "switchTo": {
+      "APPOINTMENTS": "Switch to online appointments",
+      "PHONE_ONLY": "Switch to phone only"
+    },
+    "blocked_one": "You have {{count}} future in-person appointment, so you can't switch to phone only yet.",
+    "blocked_other": "You have {{count}} future in-person appointments, so you can't switch to phone only yet.",
+    "blockedAction": "Cancel or finish them first, then switch.",
+    "phoneRequired": "Phone-only mode needs a public contact number on your profile.",
+    "openProfile": "Add it on your profile",
+    "withoutWindow": "These offerings have no schedule window yet, so patients can't book them: {{offerings}}.",
+    "openSchedule": "Open the schedule"
+  },
+  "cancellation": {
+    "title": "Cancellation and changes",
+    "help": "Applies to every offering that doesn't set its own value.",
+    "window": "Cancellation window",
+    "windowHelp": "A patient who cancels or moves later than this is marked late.",
+    "modification": "Can patients move their appointment?",
+    "mod": {
+      "FREE": "Yes, before the window",
+      "LOCKED": "No, they cancel and book again"
+    },
+    "modHelp": {
+      "FREE": "Patients move it themselves until the window starts.",
+      "LOCKED": "Moving is switched off for patients."
+    }
+  },
+  "calendar": {
+    "title": "Calendar",
+    "help": "How far ahead patients can book, and the default slot length of new offerings.",
+    "horizon": "Booking horizon",
+    "horizonHelp": "Patients see free times up to this far ahead.",
+    "slotLength": "Default slot length",
+    "slotLengthHelp": "Used by offerings that don't set their own.",
+    "slotBlocked": "This slot length can't be saved: some offerings or consultation types that inherit it have booked appointments or don't fit it.",
+    "slotBlockedAction": "Set the offering's own length or change the types first."
+  },
+  "patients": {
+    "title": "Who can book",
+    "help": "The least a patient needs before booking.",
+    "level": "Minimum patient level",
+    "value": {
+      "GUEST": "Guests with a verified phone",
+      "REGISTERED": "Registered patients only"
+    },
+    "valueHelp": {
+      "GUEST": "Anyone who confirms their phone with a code.",
+      "REGISTERED": "Patients log in with an account first."
+    }
+  },
+  "prices": {
+    "title": "Prices",
+    "help": "The default price, used where an offering or type sets none.",
+    "defaultPrice": "Default price",
+    "defaultPriceHelp": "Whole dinars. Leave empty for no price.",
+    "visibility": "Show prices to patients",
+    "value": {
+      "SHOWN": "Shown",
+      "HIDDEN": "Hidden"
+    }
+  },
+  "exposure": {
+    "title": "Profile exposure",
+    "help": "How much of your profile patients see, and when.",
+    "label": "Profile shown",
+    "value": {
+      "MINIMAL": "Minimal card everywhere",
+      "FULL_AT_BOOKING": "Full profile at booking",
+      "FULL": "Full public profile"
+    },
+    "valueHelp": {
+      "MINIMAL": "Name, specialty and place only.",
+      "FULL_AT_BOOKING": "Minimal in search, everything once a patient opens a booking.",
+      "FULL": "Photo, bio, languages and prices for everyone."
+    }
+  },
+  "channels": {
+    "title": "Notification channels",
+    "help": "How patients hear about their appointments with you.",
+    "value": {
+      "IN_APP": "In the app",
+      "EMAIL": "Email",
+      "SMS": "SMS"
+    },
+    "inAppAlways": "Always on.",
+    "smsHelp": "Simulated in this version."
+  }
+}
