@@ -13,7 +13,14 @@
     "language": "اللغة",
     "menu": "القائمة",
     "agenda": "جدول الأعمال",
-    "profile": "الملف الشخصي"
+    "profile": "الملف الشخصي",
+    "dashboard": "لوحة التحكم",
+    "applications": "الطلبات",
+    "users": "الأطباء والمستخدمون",
+    "reference": "البيانات المرجعية",
+    "services": "دليل الخدمات",
+    "audit": "سجل التدقيق",
+    "policies": "السياسات"
   },
   "footer": {
     "practitioner": "هل أنت ممارس صحي؟",
@@ -123,7 +130,14 @@
     "DAY_OFF_HAS_BOOKINGS": "توجد مواعيد محجوزة في هذه الأيام. ألغها أولًا.",
     "DAY_OFF_OVERLAP": "هذه الأيام تتداخل أو تلامس أيام عطلة لديك.",
     "PUBLIC_PHONE_REQUIRED": "رقم تواصل عام مطلوب في وضع الهاتف فقط.",
-    "VERSION_CONFLICT": "تغيّر هذا في الأثناء. أعدنا تحميله."
+    "VERSION_CONFLICT": "تغيّر هذا في الأثناء. أعدنا تحميله.",
+    "CODE_TAKEN": "هذا الرمز مستخدم.",
+    "CSV_INVALID": "هذا الملف ليس CSV صالحًا لهذه القائمة.",
+    "SETTING_LIMIT_IN_USE": "ما زال طبيب يستخدم هذه القيمة.",
+    "SETTING_VALUE_NOT_ALLOWED": "هذه القيمة غير مسموح بها.",
+    "CANNOT_SUSPEND_SELF": "لا يمكنك إيقاف حسابك.",
+    "MODE_SWITCH_BLOCKED": "مواعيد قادمة تمنع هذا التحويل.",
+    "DEFAULT_SLOT_LENGTH_BLOCKED": "مواعيد محجوزة تمنع هذه المدة."
   },
   "fieldErrors": {
     "REQUIRED": "هذا الحقل مطلوب.",

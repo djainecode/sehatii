@@ -17,7 +17,7 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { IconChevronLeft, IconChevronRight, IconInfoCircle } from '@tabler/icons-react';
+import { IconChevronLeft, IconChevronRight, IconInfoCircle, IconPlus } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -331,9 +331,15 @@ export default function AgendaPage() {
   return (
     <Container size="xl" py="lg">
       <Stack gap="md">
-        <Title order={1} fz="h2">
-          {t('title')}
-        </Title>
+        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+          <Title order={1} fz="h2">
+            {t('title')}
+          </Title>
+          {/* DOC-03: a phone or walk-in appointment. */}
+          <Button component={Link} to="/doctor/appointments/new" leftSection={<IconPlus size={16} aria-hidden />} style={{ minHeight: 'var(--touch-target)' }}>
+            {t('add.open')}
+          </Button>
+        </Group>
         <SetupChecklist />
         {dateBar}
         {wide ? (

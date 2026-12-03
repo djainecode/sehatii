@@ -15,6 +15,12 @@ import {
   IconCalendar,
   IconStethoscope,
   IconLayoutDashboard,
+  IconFileCheck,
+  IconUsers,
+  IconDatabase,
+  IconListDetails,
+  IconHistory,
+  IconAdjustments,
 } from '@tabler/icons-react';
 import { useSession } from '../../../app/session';
 import { useLogout } from '../../../features/auth/api/useLogout';
@@ -140,16 +146,32 @@ export function AppShell() {
                         >
                           {t('nav.profile')}
                         </Menu.Item>
+                        <Menu.Item leftSection={<IconAdjustments size={16} />} component={Link} to="/doctor/policies">
+                          {t('nav.policies')}
+                        </Menu.Item>
                       </>
                     )}
                     {account.role === 'ADMIN' && (
-                      <Menu.Item
-                        leftSection={<IconLayoutDashboard size={16} />}
-                        component={Link}
-                        to="/admin/applications"
-                      >
-                        {t('nav.home', { defaultValue: 'Applications' })}
-                      </Menu.Item>
+                      <>
+                        <Menu.Item leftSection={<IconLayoutDashboard size={16} />} component={Link} to="/admin">
+                          {t('nav.dashboard')}
+                        </Menu.Item>
+                        <Menu.Item leftSection={<IconFileCheck size={16} />} component={Link} to="/admin/applications">
+                          {t('nav.applications')}
+                        </Menu.Item>
+                        <Menu.Item leftSection={<IconUsers size={16} />} component={Link} to="/admin/users">
+                          {t('nav.users')}
+                        </Menu.Item>
+                        <Menu.Item leftSection={<IconDatabase size={16} />} component={Link} to="/admin/reference">
+                          {t('nav.reference')}
+                        </Menu.Item>
+                        <Menu.Item leftSection={<IconListDetails size={16} />} component={Link} to="/admin/services">
+                          {t('nav.services')}
+                        </Menu.Item>
+                        <Menu.Item leftSection={<IconHistory size={16} />} component={Link} to="/admin/audit">
+                          {t('nav.audit')}
+                        </Menu.Item>
+                      </>
                     )}
 
                     <Menu.Item

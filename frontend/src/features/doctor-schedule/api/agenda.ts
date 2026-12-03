@@ -89,3 +89,31 @@ export function practiceMoveSlotSource(a: PracticeAppointment, refresh: number):
       unwrap(await api.GET('/api/v1/practice/slots', { params: { query: { offeringId, date, consultationTypeId, ignoreAppointmentId: a.id } } })),
   };
 }
+
+export type ManualAppointmentRequest = components['schemas']['ManualAppointmentRequest'];
+
+/** DOC-03's picker: EP-105 and EP-104 for an offering and type, without the lead time (FR-BKG-10). */
+export function practiceSlotSource(offeringId: number, consultationTypeId: number | null): SlotSource {
+  const typeId = consultationTypeId ?? undefined;
+  return {
+    key: ['practice-new', offeringId, consultationTypeId],
+    fetchAvailability: async (from, to) =>
+      unwrap(await api.GET('/api/v1/practice/availability', { params: { query: { offeringId, consultationTypeId: typeId, from, to } } })),
+    fetchSlots: async (date) =>
+      unwrap(await api.GET('/api/v1/practice/slots', { params: { query: { offeringId, date, consultationTypeId: typeId } } })),
+  };
+}
+
+/** EP-117: a phone or walk-in appointment; the same key on a retry (CV-12). */
+export function useCreateManualAppointment() {
+  const refresh = useRefreshAgenda();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: ManualAppointmentRequest) => unwrap(await api.POST('/api/v1/practice/appointments', { body })),
+    onSuccess: () => {
+      refresh();
+      void qc.invalidateQueries({ queryKey: ['availability'] });
+      void qc.invalidateQueries({ queryKey: ['slots'] });
+    },
+  });
+}

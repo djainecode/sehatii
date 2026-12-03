@@ -1,0 +1,113 @@
+{
+  "title": "Règles",
+  "subtitle": "Comment les patients vous réservent, annulent et voient votre profil. Chaque carte s'enregistre seule.",
+  "loading": "Chargement…",
+  "save": "Enregistrer",
+  "defaultMark": "(par défaut)",
+  "auditNote": "Chaque changement s'applique aux nouvelles réservations et est inscrit au journal d'audit.",
+  "hours_one": "{{count}} heure",
+  "hours_other": "{{count}} heures",
+  "weeks_one": "{{count}} semaine",
+  "weeks_other": "{{count}} semaines",
+  "minutes_one": "{{count}} minute",
+  "minutes_other": "{{count}} minutes",
+  "mode": {
+    "title": "Mode de réservation",
+    "help": "Choisissez si les patients réservent en ligne ou vous appellent.",
+    "current": "Mode actuel :",
+    "value": {
+      "APPOINTMENTS": "Rendez-vous en ligne",
+      "PHONE_ONLY": "Téléphone uniquement"
+    },
+    "explain": {
+      "APPOINTMENTS": "Les patients choisissent un créneau libre et réservent en ligne.",
+      "PHONE_ONLY": "Votre profil affiche votre numéro public. Les patients vous appellent ; personne ne réserve en ligne."
+    },
+    "switchTo": {
+      "APPOINTMENTS": "Passer aux rendez-vous en ligne",
+      "PHONE_ONLY": "Passer au téléphone uniquement"
+    },
+    "blocked_one": "Vous avez {{count}} rendez-vous en présentiel à venir : impossible de passer au téléphone uniquement pour l'instant.",
+    "blocked_other": "Vous avez {{count}} rendez-vous en présentiel à venir : impossible de passer au téléphone uniquement pour l'instant.",
+    "blockedAction": "Annulez-les ou terminez-les d'abord, puis changez de mode.",
+    "phoneRequired": "Le mode téléphone uniquement demande un numéro de contact public sur votre profil.",
+    "openProfile": "L'ajouter sur votre profil",
+    "withoutWindow": "Ces prestations n'ont pas encore de plage horaire, les patients ne peuvent pas les réserver : {{offerings}}.",
+    "openSchedule": "Ouvrir le planning"
+  },
+  "cancellation": {
+    "title": "Annulation et modifications",
+    "help": "S'applique à chaque prestation qui ne fixe pas sa propre valeur.",
+    "window": "Délai d'annulation",
+    "windowHelp": "Un patient qui annule ou déplace après ce délai est marqué en retard.",
+    "modification": "Les patients peuvent-ils déplacer leur rendez-vous ?",
+    "mod": {
+      "FREE": "Oui, avant le délai",
+      "LOCKED": "Non, ils annulent et réservent à nouveau"
+    },
+    "modHelp": {
+      "FREE": "Les patients le déplacent eux-mêmes jusqu'au début du délai.",
+      "LOCKED": "Le déplacement est désactivé pour les patients."
+    }
+  },
+  "calendar": {
+    "title": "Calendrier",
+    "help": "Jusqu'où les patients peuvent réserver, et la durée de créneau par défaut des nouvelles prestations.",
+    "horizon": "Horizon de réservation",
+    "horizonHelp": "Les patients voient les créneaux libres jusqu'à cette limite.",
+    "slotLength": "Durée de créneau par défaut",
+    "slotLengthHelp": "Utilisée par les prestations qui n'en fixent pas.",
+    "slotBlocked": "Cette durée ne peut pas être enregistrée : des prestations ou types de consultation qui l'héritent ont des rendez-vous ou ne s'y adaptent pas.",
+    "slotBlockedAction": "Fixez la durée propre de la prestation ou modifiez d'abord les types."
+  },
+  "patients": {
+    "title": "Qui peut réserver",
+    "help": "Le minimum exigé d'un patient avant de réserver.",
+    "level": "Niveau minimum du patient",
+    "value": {
+      "GUEST": "Invités au téléphone vérifié",
+      "REGISTERED": "Patients inscrits uniquement"
+    },
+    "valueHelp": {
+      "GUEST": "Toute personne qui confirme son téléphone par un code.",
+      "REGISTERED": "Les patients se connectent d'abord à un compte."
+    }
+  },
+  "prices": {
+    "title": "Tarifs",
+    "help": "Le tarif par défaut, utilisé là où une prestation ou un type n'en fixe pas.",
+    "defaultPrice": "Tarif par défaut",
+    "defaultPriceHelp": "En dinars entiers. Laissez vide pour aucun tarif.",
+    "visibility": "Afficher les tarifs aux patients",
+    "value": {
+      "SHOWN": "Affichés",
+      "HIDDEN": "Masqués"
+    }
+  },
+  "exposure": {
+    "title": "Visibilité du profil",
+    "help": "Ce que les patients voient de votre profil, et quand.",
+    "label": "Profil affiché",
+    "value": {
+      "MINIMAL": "Carte minimale partout",
+      "FULL_AT_BOOKING": "Profil complet à la réservation",
+      "FULL": "Profil public complet"
+    },
+    "valueHelp": {
+      "MINIMAL": "Nom, spécialité et lieu seulement.",
+      "FULL_AT_BOOKING": "Minimal dans la recherche, complet dès qu'un patient ouvre une réservation.",
+      "FULL": "Photo, présentation, langues et tarifs pour tous."
+    }
+  },
+  "channels": {
+    "title": "Canaux de notification",
+    "help": "Comment les patients sont informés de leurs rendez-vous avec vous.",
+    "value": {
+      "IN_APP": "Dans l'application",
+      "EMAIL": "E-mail",
+      "SMS": "SMS"
+    },
+    "inAppAlways": "Toujours activé.",
+    "smsHelp": "Simulé dans cette version."
+  }
+}
