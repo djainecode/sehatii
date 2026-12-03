@@ -1,8 +1,11 @@
 package com.sehatii.scheduling.internal.persistence;
 
+import com.sehatii.scheduling.internal.domain.AppointmentStatus;
+import com.sehatii.scheduling.internal.domain.MarkRules;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -16,7 +19,9 @@ import org.springframework.stereotype.Component;
  *
  * <p>D1 writes AP-05 and AP-07. D2's reschedule (AP-06) reuses the patient's side with reason kind RESCHEDULED, then
  * links the old row to the new one with {@link #markReplacedBy}; an admin's cancel-all (AP-09, V1-D) would reuse the
- * doctor's side with ADMIN.
+ * doctor's side with ADMIN. D3 writes the doctor's marks (AP-02, AP-04) and JB-03's auto-completion (AP-03), with
+ * their {@code completed_at} and {@code no_show_at} in SQL: the entity leaves both unmapped, as the reminder columns,
+ * so no save of an {@code Appointment} writes them back.
  */
 @Component
 public class TransitionStore {
@@ -67,5 +72,64 @@ public class TransitionStore {
                 + " cancelled_by = ?, cancel_reason_kind = 'WRITTEN', cancel_reason = ?, cancel_late = false,"
                 + " cancel_window_hours = null, updated_at = ?, version = version + 1 where id = ? and status ="
                 + " 'CONFIRMED'", at, by, reason, at, appointmentId) == 1;
+    }
+
+    /**
+     * AP-02: CONFIRMED to COMPLETED, from the start on ({@link MarkRules#mayMarkAttended}), with {@code completed_at}.
+     * True if this call completed it.
+     */
+    public boolean markAttended(long appointmentId, Instant now) {
+        OffsetDateTime at = utc(now);
+        return jdbc.update("update scheduling.appointment set status = 'COMPLETED', completed_at = ?, updated_at = ?,"
+                + " version = version + 1 where id = ? and status = 'CONFIRMED' and start_at <= ?", at, at,
+                appointmentId, at) == 1;
+    }
+
+    /**
+     * AP-04: CONFIRMED to NO_SHOW, from the start until 24 hours after the end ({@link MarkRules#mayMarkNoShow}), with
+     * {@code no_show_at}. True if this call marked it.
+     */
+    public boolean markNoShow(long appointmentId, Instant now) {
+        OffsetDateTime at = utc(now);
+        return jdbc.update("update scheduling.appointment set status = 'NO_SHOW', no_show_at = ?, updated_at = ?,"
+                + " version = version + 1 where id = ? and status = 'CONFIRMED' and start_at <= ? and end_at > ?", at,
+                at, appointmentId, at, utc(now.minus(MarkRules.AUTO_COMPLETE_AFTER))) == 1;
+    }
+
+    /**
+     * JB-03's query (job catalog 1.2): the appointments due for AP-03 at {@code now}
+     * ({@link MarkRules#dueForAutoCompletion}), the oldest end first, at most {@code limit}. It uses V005's partial
+     * index {@code appointment_autocomplete_ix}, whose condition is the same two statuses.
+     */
+    public List<Long> dueForAutoCompletion(Instant now, int limit) {
+        return jdbc.queryForList("select id from scheduling.appointment where status in ('CONFIRMED','CHECKED_IN')"
+                + " and end_at <= ? order by end_at, id limit ?", Long.class,
+                utc(now.minus(MarkRules.AUTO_COMPLETE_AFTER)), limit);
+    }
+
+    /**
+     * AP-03 on one row, in the caller's transaction: COMPLETED with {@code completed_at}, if the row is still due. The
+     * status it had is read first, for the history row, and the update repeats the whole condition with that status,
+     * so a doctor's mark or a cancel committed in between leaves it untouched (job catalog 1.2, JB-03: the status is
+     * the guard, the version isn't checked but still moves). The status it completed from, or null if it touched
+     * nothing.
+     */
+    public AppointmentStatus autoComplete(long appointmentId, Instant now) {
+        OffsetDateTime at = utc(now);
+        OffsetDateTime latestEnd = utc(now.minus(MarkRules.AUTO_COMPLETE_AFTER));
+        List<String> current = jdbc.queryForList("select status from scheduling.appointment where id = ? and status"
+                + " in ('CONFIRMED','CHECKED_IN') and end_at <= ?", String.class, appointmentId, latestEnd);
+        if (current.isEmpty()) {
+            return null;
+        }
+        String from = current.getFirst();
+        int updated = jdbc.update("update scheduling.appointment set status = 'COMPLETED', completed_at = ?,"
+                + " updated_at = ?, version = version + 1 where id = ? and status = ? and end_at <= ?", at, at,
+                appointmentId, from, latestEnd);
+        return updated == 1 ? AppointmentStatus.valueOf(from) : null;
+    }
+
+    private static OffsetDateTime utc(Instant instant) {
+        return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 }

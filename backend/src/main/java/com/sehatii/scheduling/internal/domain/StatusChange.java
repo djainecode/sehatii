@@ -49,4 +49,22 @@ public record StatusChange(long appointmentId, AppointmentStatus from, Appointme
         return new StatusChange(appointmentId, AppointmentStatus.CONFIRMED, AppointmentStatus.CANCELLED_BY_DOCTOR,
                 "DOCTOR", accountId, "WRITTEN", reason, false, null, at);
     }
+
+    /** AP-02's row: the doctor marked it attended; no reason. */
+    public static StatusChange attendedByDoctor(long appointmentId, long accountId, Instant at) {
+        return new StatusChange(appointmentId, AppointmentStatus.CONFIRMED, AppointmentStatus.COMPLETED, "DOCTOR",
+                accountId, null, null, false, null, at);
+    }
+
+    /** AP-04's row: the doctor marked a no-show; no reason. */
+    public static StatusChange noShowByDoctor(long appointmentId, long accountId, Instant at) {
+        return new StatusChange(appointmentId, AppointmentStatus.CONFIRMED, AppointmentStatus.NO_SHOW, "DOCTOR",
+                accountId, null, null, false, null, at);
+    }
+
+    /** AP-03's row: JB-03 completed it, from the status it had (CONFIRMED in v1); the system has no account. */
+    public static StatusChange completedBySystem(long appointmentId, AppointmentStatus from, Instant at) {
+        return new StatusChange(appointmentId, from, AppointmentStatus.COMPLETED, "SYSTEM", null, null, null, false,
+                null, at);
+    }
 }
