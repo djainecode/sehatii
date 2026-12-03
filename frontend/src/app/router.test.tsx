@@ -138,7 +138,7 @@ describe('one router, one session', () => {
     backend.me = account('DOCTOR');
     renderApp('/appointments');
     expect(await screen.findByText('Not available for your account')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'My appointments' }, { timeout: 5000 })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'My appointments' })).not.toBeInTheDocument();
   });
 
   it('logout refreshes the session', async () => {
