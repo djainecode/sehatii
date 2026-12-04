@@ -52,4 +52,21 @@ class ReferenceDataService implements ReferenceData {
         }, (RowCallbackHandler) rs -> labels.put(rs.getString("code"), rs.getString("label")));
         return labels;
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean exists(ReferenceKind kind, String code) {
+        if (code == null) {
+            return false;
+        }
+        String table = switch (kind) {
+            case WILAYA -> "directory.wilaya";
+            case COMMUNE -> "directory.commune";
+            case SPECIALTY -> "directory.specialty";
+            case SERVICE -> "directory.service";
+            case LANGUAGE -> "directory.spoken_language";
+        };
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from " + table
+                + " where code = ? and active)", Boolean.class, code));
+    }
 }

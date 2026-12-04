@@ -2,6 +2,7 @@ package com.sehatii.practitioner.internal.web;
 
 import com.sehatii.directory.ReferenceData;
 import com.sehatii.directory.ReferenceKind;
+import com.sehatii.practitioner.PracticeQuery;
 import com.sehatii.practitioner.PracticeQuery.CoverageArea;
 import com.sehatii.practitioner.PracticeQuery.OfferingFacts;
 import com.sehatii.practitioner.PracticeQuery.TypeFacts;
@@ -128,24 +129,7 @@ class PublicDoctorController {
         }
         Map<String, String> wilayaLabels = reference.labels(ReferenceKind.WILAYA, wilayas, language);
         Map<String, String> communeLabels = reference.labels(ReferenceKind.COMMUNE, communes, language);
-        Map<String, String> languageLabels = reference.labels(ReferenceKind.LANGUAGE, p.card().spokenLanguages(),
-                language);
-        String specialtyLabel = reference.labels(ReferenceKind.SPECIALTY, List.of(p.card().specialtyCode()), language)
-                .get(p.card().specialtyCode());
-
-        StructuredLabel location = switch (p.card().locationKind()) {
-            case "COMMUNE" -> new StructuredLabel("COMMUNE", communeLabels.get(p.card().locationCode()));
-            case "HOME_AREA" -> new StructuredLabel("HOME_AREA", wilayaLabels.get(p.card().locationCode()));
-            default -> new StructuredLabel("VIDEO", null);
-        };
-        String slugOut = p.card().slug();
-        DoctorCard card = new DoctorCard(slugOut, p.card().firstName(), p.card().familyName(), specialtyLabel,
-                p.card().photoVersion() == null ? null
-                        : "/api/v1/doctors/" + slugOut + "/photo?v=" + p.card().photoVersion(),
-                p.card().verified(), location,
-                p.card().spokenLanguages().stream().map(c -> new CodeLabel(c, languageLabels.get(c))).toList(),
-                p.card().coverageAgreement(), p.card().offerings().stream().anyMatch(o -> o.type().equals("VIDEO")),
-                "PHONE_ONLY".equals(p.doctor().bookingMode()), p.card().publicPhone());
+        DoctorCard card = card(p.card(), reference, language);
 
         boolean shown = "SHOWN".equals(p.doctor().priceVisibility());
         Map<Long, Boolean> bookable = new LinkedHashMap<>();
@@ -176,6 +160,33 @@ class PublicDoctorController {
         return new PublicDoctor(card, full, bio, offerings, types,
                 new Booking(p.doctor().bookingMode(), p.doctor().minimumLevel(), p.doctor().horizonWeeks()),
                 ProfileExposure.indexable(p.doctor().profileExposure()));
+    }
+
+    /**
+     * The card (CMP-05, FR-DOC-09; contract 1.1, {@code DoctorCard}) from IF-07's card facts, with its labels in this
+     * language. EP-101 shows it; since slice 4's D1, EP-060's preview uses the same shape (S4-43). The facts must have
+     * a location ({@code locationKind} not null), as every listed doctor's do.
+     */
+    static DoctorCard card(PracticeQuery.DoctorCard c, ReferenceData reference, String language) {
+        String specialtyLabel = reference.labels(ReferenceKind.SPECIALTY, List.of(c.specialtyCode()), language)
+                .get(c.specialtyCode());
+        Map<String, String> languageLabels = reference.labels(ReferenceKind.LANGUAGE, c.spokenLanguages(), language);
+        StructuredLabel location = switch (c.locationKind()) {
+            case "COMMUNE" -> new StructuredLabel("COMMUNE",
+                    reference.labels(ReferenceKind.COMMUNE, List.of(c.locationCode()), language).get(c.locationCode()));
+            case "HOME_AREA" -> new StructuredLabel("HOME_AREA",
+                    reference.labels(ReferenceKind.WILAYA, List.of(c.locationCode()), language).get(c.locationCode()));
+            default -> new StructuredLabel("VIDEO", null);
+        };
+        return new DoctorCard(c.slug(), c.firstName(), c.familyName(), specialtyLabel, photoUrl(c), c.verified(),
+                location, c.spokenLanguages().stream().map(l -> new CodeLabel(l, languageLabels.get(l))).toList(),
+                c.coverageAgreement(), c.offerings().stream().anyMatch(o -> o.type().equals("VIDEO")),
+                "PHONE_ONLY".equals(c.bookingMode()), c.publicPhone());
+    }
+
+    /** EP-086's address with the photo's version, or null when the doctor has no photo. */
+    static String photoUrl(PracticeQuery.DoctorCard c) {
+        return c.photoVersion() == null ? null : "/api/v1/doctors/" + c.slug() + "/photo?v=" + c.photoVersion();
     }
 
     /**
