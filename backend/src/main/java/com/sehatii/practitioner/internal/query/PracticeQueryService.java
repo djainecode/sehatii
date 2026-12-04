@@ -47,17 +47,11 @@ class PracticeQueryService implements PracticeQuery {
             + " coalesce(o.modification_policy_override, d.modification_policy) as modification_policy"
             + " from practitioner.offering o join practitioner.doctor_profile d on d.id = o.doctor_id";
 
-    /** The type order of the offerings (CABINET, CLINIC, VIDEO, HOME). */
-    private static final String TYPE_ORDER =
-            "array_position(array['CABINET','CLINIC','VIDEO','HOME']::varchar[], o.type)";
+    /** The type order of the offerings (CABINET, CLINIC, VIDEO, HOME); {@link OfferingSql#TYPE_ORDER}. */
+    private static final String TYPE_ORDER = OfferingSql.TYPE_ORDER;
 
-    /**
-     * FR-OFF-14's live offering, for an offering {@code o} of a doctor {@code d}: active, and either at least one
-     * active window, or an in-person offering of a doctor in phone-only mode (the queue-mode condition comes with ST1).
-     */
-    static final String LIVE = "o.active and (exists (select 1 from practitioner.availability_window w"
-            + " where w.offering_id = o.id and w.active) or (o.type in ('CABINET','CLINIC')"
-            + " and d.booking_mode = 'PHONE_ONLY'))";
+    /** FR-OFF-14's live offering; {@link OfferingSql#LIVE}. */
+    static final String LIVE = OfferingSql.LIVE;
 
     private final JdbcTemplate jdbc;
     private final AccountDirectory accounts;
