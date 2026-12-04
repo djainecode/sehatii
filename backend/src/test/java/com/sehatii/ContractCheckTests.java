@@ -89,7 +89,7 @@ class ContractCheckTests extends DatabaseTestBase {
                 + " EP-006, EP-007; D2: EP-003; D3: EP-009 to EP-011, EP-013; D4: EP-017 to EP-020; slice 2, D1:"
                 + " EP-030 to EP-035; slice 6, D1: EP-102, EP-103; D2: EP-100, EP-101; slice 7, D1: EP-110; D2: EP-111;"
                 + " D3: EP-112 to EP-116; slice 9, D2: EP-130 to EP-132, EP-139; D3: EP-135 to EP-138; slice 8, D1:"
-                + " EP-120, EP-122, EP-124; D2: EP-106 to EP-109, EP-121, EP-123; D3: EP-126, EP-127)")
+                + " EP-120, EP-122, EP-124; D2: EP-106 to EP-109, EP-121, EP-123; D3: EP-126, EP-127; slice 4, D1: EP-060, EP-061, EP-064, EP-079)")
                 .containsExactly("getCsrfToken", "refreshSession", "logout", "listSimulatedSms", "clearSimulatedSms",
                         "getMe", "startRegistration", "verifyRegistration", "login", "inspectAccountLink",
                         "setPasswordFromLink", "verifyEmailFromLink", "getMyProfile", "startGuestBookingOtp",
@@ -104,7 +104,8 @@ class ContractCheckTests extends DatabaseTestBase {
                         "cancelMyAppointment", "cancelGuestAppointment", "cancelPracticeAppointment",
                         "listMyRescheduleSlots", "getMyRescheduleAvailability", "listGuestRescheduleSlots",
                         "getGuestRescheduleAvailability", "rescheduleMyAppointment", "rescheduleGuestAppointment",
-                        "markAttended", "markNoShow");
+                        "markAttended", "markNoShow", "getPracticeProfile", "updatePracticeProfile",
+                        "getSetupStatus", "getPolicies");
         assertThat(problems).as(report).isEmpty();
     }
 
