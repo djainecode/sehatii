@@ -4,6 +4,7 @@ import com.sehatii.directory.PlatformSettings;
 import com.sehatii.directory.ReferenceData;
 import com.sehatii.directory.ReferenceKind;
 import com.sehatii.practitioner.AvailabilityChanged;
+import com.sehatii.practitioner.FutureAppointmentGuard;
 import com.sehatii.practitioner.internal.query.OfferingSql;
 import com.sehatii.shared.Clock;
 import com.sehatii.shared.CodedException;
@@ -40,6 +41,12 @@ import org.springframework.transaction.annotation.Transactional;
  *       (FR-OFF-01). It starts with no window, so not live.</li>
  *   <li><b>EP-067</b> {@link #get}: one offering.</li>
  *   <li><b>EP-068</b> {@link #update}: the location or the coverage areas; the type is fixed.</li>
+ *   <li><b>EP-069</b> {@link #deactivate}: refused with 409 OFFERING_HAS_FUTURE_APPOINTMENTS (the count and the first
+ *       date) while the offering has future occupying appointments (FR-OFF-10); otherwise inactive, with its windows
+ *       switched off (CN3-01). The check and the write run under the doctor's booking lock through IF-08 (L-2), so a
+ *       booking can't slip in between.</li>
+ *   <li><b>EP-070</b> {@link #reactivate}: active again, its windows still off (CN3-01); 409 OFFERING_TYPE_EXISTS when
+ *       another active offering of the type exists.</li>
  * </ul>
  * The four overrides (slot length, price, cancellation window, modification policy) must be null: the price, window
  * and modification overrides are V1-D (FR-OFF-09, CN-7), and the slot-length override waits for the depth (S9-38 A,
@@ -100,15 +107,17 @@ public class OfferingService {
     }
 
     private final PracticeAccess access;
+    private final FutureAppointmentGuard guard;
     private final ReferenceData reference;
     private final PlatformSettings settings;
     private final JdbcTemplate jdbc;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    OfferingService(PracticeAccess access, ReferenceData reference, PlatformSettings settings, JdbcTemplate jdbc,
-            ApplicationEventPublisher events, Clock clock) {
+    OfferingService(PracticeAccess access, FutureAppointmentGuard guard, ReferenceData reference,
+            PlatformSettings settings, JdbcTemplate jdbc, ApplicationEventPublisher events, Clock clock) {
         this.access = access;
+        this.guard = guard;
         this.reference = reference;
         this.settings = settings;
         this.jdbc = jdbc;
@@ -209,6 +218,64 @@ public class OfferingService {
                 l == null ? null : BigDecimal.valueOf(l.lng()), now, offeringId, doctorId);
         jdbc.update("delete from practitioner.offering_coverage_area where offering_id = ?", offeringId);
         writeAreas(offeringId, in.coverageAreas(), now);
+        events.publishEvent(new AvailabilityChanged(doctorId));
+        return one(doctorId, offeringId);
+    }
+
+    /**
+     * EP-069: under the doctor's booking lock, the future check, then the offering and its windows switched off, then
+     * EV-11. An offering already inactive is answered as it is, with no write and no event.
+     */
+    @Transactional
+    @PreAuthorize("hasAuthority('PRACTICE_MANAGE')")
+    public View deactivate(long accountId, long offeringId) {
+        long doctorId = access.doctorOf(accountId);
+        View before = one(doctorId, offeringId);
+        if (!before.active()) {
+            return before;
+        }
+        return guard.underBookingLock(doctorId, () -> {
+            FutureAppointmentGuard.FutureUsage usage = guard.offeringUsage(offeringId);
+            if (usage.any()) {
+                throw CodedException.of(ErrorCode.OFFERING_HAS_FUTURE_APPOINTMENTS, "Offering " + offeringId
+                        + " has " + usage.futureBookingCount() + " future appointments", Map.of("offeringId",
+                                offeringId, "count", usage.futureBookingCount(), "firstDate",
+                                usage.firstBookingDate().toString()));
+            }
+            OffsetDateTime now = OffsetDateTime.ofInstant(clock.now(), ZoneOffset.UTC);
+            jdbc.update("update practitioner.availability_window set active = false, updated_at = ? where"
+                    + " offering_id = ? and doctor_id = ? and active", now, offeringId, doctorId);
+            jdbc.update("update practitioner.offering set active = false, updated_at = ?, version = version + 1"
+                    + " where id = ? and doctor_id = ?", now, offeringId, doctorId);
+            events.publishEvent(new AvailabilityChanged(doctorId));
+            return one(doctorId, offeringId);
+        });
+    }
+
+    /**
+     * EP-070: active again, its windows left off (CN3-01), then EV-11; 409 OFFERING_TYPE_EXISTS when another active
+     * offering of the type exists. An offering already active is answered as it is.
+     */
+    @Transactional
+    @PreAuthorize("hasAuthority('PRACTICE_MANAGE')")
+    public View reactivate(long accountId, long offeringId) {
+        long doctorId = access.doctorOf(accountId);
+        View before = one(doctorId, offeringId);
+        if (before.active()) {
+            return before;
+        }
+        if (Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from practitioner.offering where"
+                + " doctor_id = ? and type = ? and active)", Boolean.class, doctorId, before.type()))) {
+            throw typeExists(doctorId, before.type());
+        }
+        OffsetDateTime now = OffsetDateTime.ofInstant(clock.now(), ZoneOffset.UTC);
+        try {
+            jdbc.update("update practitioner.offering set active = true, updated_at = ?, version = version + 1"
+                    + " where id = ? and doctor_id = ?", now, offeringId, doctorId);
+        } catch (DuplicateKeyException e) {
+            // offering_one_per_type_uq: another request made one of this type active first
+            throw typeExists(doctorId, before.type());
+        }
         events.publishEvent(new AvailabilityChanged(doctorId));
         return one(doctorId, offeringId);
     }

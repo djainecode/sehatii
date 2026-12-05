@@ -31,7 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Slice 4, D2: the doctor's offerings (DOC-05, DOC-06; contract 1.1): EP-065 {@code GET /api/v1/practice/offerings},
  * EP-066 {@code POST /api/v1/practice/offerings}, EP-067 {@code GET /api/v1/practice/offerings/{offeringId}} and
- * EP-068 {@code PUT /api/v1/practice/offerings/{offeringId}}. {@code /practice/**} is DOCTOR only (the security
+ * EP-068 {@code PUT /api/v1/practice/offerings/{offeringId}}; slice 4, D3: EP-069
+ * {@code POST /api/v1/practice/offerings/{offeringId}/deactivate} and EP-070
+ * {@code POST /api/v1/practice/offerings/{offeringId}/reactivate}. {@code /practice/**} is DOCTOR only (the security
  * filter); {@link OfferingService} checks PRACTICE_MANAGE and the caller's own profile. The labels follow
  * Accept-Language, as on EP-060.
  */
@@ -136,6 +138,24 @@ class OfferingController {
                         body.price(), body.cancellationWindowHours(), body.modificationPolicy()),
                 unknown(body.unknown())));
         return views(List.of(updated), language(request, response)).getFirst();
+    }
+
+    /** EP-069: inactive with its windows off, or 409 OFFERING_HAS_FUTURE_APPOINTMENTS; no body. */
+    @PostMapping("/api/v1/practice/offerings/{offeringId}/deactivate")
+    Offering deactivateOffering(@PathVariable("offeringId") @Min(1) Long offeringId, HttpServletRequest request,
+            HttpServletResponse response) {
+        Caller caller = Caller.require();
+        return views(List.of(offerings.deactivate(caller.accountId(), offeringId)), language(request, response))
+                .getFirst();
+    }
+
+    /** EP-070: active again, its windows still off, or 409 OFFERING_TYPE_EXISTS; no body. */
+    @PostMapping("/api/v1/practice/offerings/{offeringId}/reactivate")
+    Offering reactivateOffering(@PathVariable("offeringId") @Min(1) Long offeringId, HttpServletRequest request,
+            HttpServletResponse response) {
+        Caller caller = Caller.require();
+        return views(List.of(offerings.reactivate(caller.accountId(), offeringId)), language(request, response))
+                .getFirst();
     }
 
     private static OfferingService.LocationInput location(Location l) {
