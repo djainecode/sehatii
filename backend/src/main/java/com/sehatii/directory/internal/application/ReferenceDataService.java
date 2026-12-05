@@ -5,6 +5,7 @@ import com.sehatii.directory.ReferenceKind;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementSetter;
@@ -68,5 +69,16 @@ class ReferenceDataService implements ReferenceData {
         };
         return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from " + table
                 + " where code = ? and active)", Boolean.class, code));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> catalog(String specialtyCode) {
+        if (specialtyCode == null) {
+            return List.of();
+        }
+        return jdbc.queryForList("select v.code from directory.service v join directory.specialty s on s.code ="
+                + " v.specialty_code where v.specialty_code = ? and v.active and s.active order by v.code", String.class,
+                specialtyCode);
     }
 }
