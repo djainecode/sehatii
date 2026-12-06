@@ -1,6 +1,10 @@
 package com.sehatii.practitioner;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Collection;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -9,8 +13,8 @@ import java.util.function.Supplier;
  * it; scheduling implements it, since the appointments and the lock are scheduling's. Practitioner never reads
  * scheduling's tables.
  *
- * <p>Slice 4's D3 uses it for EP-069 (an offering's deactivation); the window, slot-length and day-off guards join the
- * interface with their operations.
+ * <p>Slice 4's D3 uses it for EP-069 (an offering's deactivation); slice 5's D1 adds the windows' usage (EP-090, and
+ * D2's guards). The slot-length and day-off guards join the interface with their operations.
  */
 public interface FutureAppointmentGuard {
 
@@ -27,6 +31,19 @@ public interface FutureAppointmentGuard {
      * carries both (RV-06). Call it under the lock for the answer to hold until the commit.
      */
     FutureUsage offeringUsage(long offeringId);
+
+    /**
+     * Each window's future occupying appointments, by window id: those "inside" it (scheduling note 1.0, section 7):
+     * the same offering, a local start date whose day of week is the window's, and a local start and end within the
+     * window's times (IF-19's zone). The doctor's windows are given whole, since scheduling doesn't read practitioner's
+     * tables; one query for them all (EP-090 lists every window). Every window asked for is a key of the answer. Call
+     * it under the lock for the answer to hold until the commit.
+     */
+    Map<Long, FutureUsage> windowUsage(long doctorId, Collection<WindowSpan> windows);
+
+    /** A window as {@link #windowUsage} needs it: its offering, its day and its local times (the end exclusive). */
+    record WindowSpan(long windowId, long offeringId, DayOfWeek day, LocalTime start, LocalTime end) {
+    }
 
     /** Future occupying appointments: their count and the first one's local date (null when the count is 0). */
     record FutureUsage(long futureBookingCount, LocalDate firstBookingDate) {

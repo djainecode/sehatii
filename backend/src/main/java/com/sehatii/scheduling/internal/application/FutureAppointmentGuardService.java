@@ -7,6 +7,11 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,8 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Scheduling's implementation of IF-08 ({@link FutureAppointmentGuard}): the booking engine's lock
- * ({@link BookingService#lockDoctor}) and the count of an offering's future occupying appointments, on scheduling's own
- * table. Both join the caller's transaction (L-2).
+ * ({@link BookingService#lockDoctor}) and the counts of future occupying appointments (an offering's, slice 4; the
+ * windows', slice 5), on scheduling's own table. Each joins the caller's transaction (L-2).
  */
 @Service
 class FutureAppointmentGuardService implements FutureAppointmentGuard {
@@ -52,5 +57,34 @@ class FutureAppointmentGuardService implements FutureAppointmentGuard {
                             : first.toInstant().atZone(Clock.ZONE).toLocalDate();
                     return new FutureUsage(rs.getLong(1), date);
                 }, offeringId, OffsetDateTime.ofInstant(clock.now(), ZoneOffset.UTC));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, FutureUsage> windowUsage(long doctorId, Collection<WindowSpan> windows) {
+        Map<Long, long[]> counts = new LinkedHashMap<>();
+        Map<Long, LocalDate> first = new HashMap<>();
+        for (WindowSpan w : windows) {
+            counts.put(w.windowId(), new long[1]);
+        }
+        if (!windows.isEmpty()) {
+            jdbc.query("select offering_id, start_at, end_at from scheduling.appointment where doctor_id = ? and"
+                    + " status in (" + OCCUPYING + ") and end_at > ? order by start_at", rs -> {
+                        long offeringId = rs.getLong(1);
+                        ZonedDateTime start = rs.getTimestamp(2).toInstant().atZone(Clock.ZONE);
+                        ZonedDateTime end = rs.getTimestamp(3).toInstant().atZone(Clock.ZONE);
+                        for (WindowSpan w : windows) {
+                            if (w.offeringId() == offeringId && start.getDayOfWeek() == w.day()
+                                    && end.toLocalDate().equals(start.toLocalDate())
+                                    && !start.toLocalTime().isBefore(w.start()) && !end.toLocalTime().isAfter(w.end())) {
+                                counts.get(w.windowId())[0]++;
+                                first.putIfAbsent(w.windowId(), start.toLocalDate());
+                            }
+                        }
+                    }, doctorId, OffsetDateTime.ofInstant(clock.now(), ZoneOffset.UTC));
+        }
+        Map<Long, FutureUsage> usage = new LinkedHashMap<>();
+        counts.forEach((id, n) -> usage.put(id, new FutureUsage(n[0], first.get(id))));
+        return usage;
     }
 }
