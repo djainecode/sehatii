@@ -41,6 +41,11 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li><b>EP-091</b> {@link #create}: one window per chosen day, all or nothing (S4-31), under the doctor's booking lock
  *       (IF-08, L-2); an overlap with any active window of the doctor, any offering, is 409 WINDOW_OVERLAP with the
  *       clashing window (BR-10). A window that only touches another is allowed: the end is exclusive.</li>
+ *   <li><b>EP-092</b> {@link #update} and <b>EP-093</b> {@link #deactivate} (slice 5, D2): under the lock, in SQ-07's
+ *       order: the window's future bookings (409 WINDOW_HAS_BOOKINGS, BR-11: any edit with bookings is refused in v1),
+ *       then its version (409 VERSION_CONFLICT, S4-30), then, for an edit, the new times' overlap (409
+ *       WINDOW_OVERLAP); then the write, {@code version} raised. Another doctor's window, an unknown or an inactive one
+ *       is 404 NOT_FOUND.</li>
  * </ul>
  * Each write publishes EV-11 {@code AvailabilityChanged} in its transaction, so search's next free slot follows.
  */
@@ -57,6 +62,15 @@ public class WindowService {
     /** EP-091's body, as the controller read it. */
     public record Create(Long offeringId, List<String> days, String startTime, String endTime,
             List<String> unknownFields) {
+    }
+
+    /** EP-092's body, as the controller read it. */
+    public record Update(String dayOfWeek, String startTime, String endTime, Integer version,
+            List<String> unknownFields) {
+    }
+
+    /** EP-093's body ({@code VersionRequest}), as the controller read it. */
+    public record Deactivate(Integer version, List<String> unknownFields) {
     }
 
     /** One window, with its usage. */
@@ -173,6 +187,110 @@ public class WindowService {
             }
             return views(doctorId, created);
         });
+    }
+
+    /** EP-092: checks the body, then, under the lock, the bookings, the version, the overlap; the write and EV-11. */
+    @Transactional
+    @PreAuthorize("hasAuthority('PRACTICE_MANAGE')")
+    public View update(long accountId, long windowId, Update in) {
+        long doctorId = access.doctorOf(accountId);
+        List<Problem.FieldProblem> problems = new ArrayList<>();
+        unknown(in.unknownFields(), problems);
+        DayOfWeek day = null;
+        if (in.dayOfWeek() == null) {
+            problems.add(InvalidFieldsException.field("dayOfWeek", ErrorCode.REQUIRED));
+        } else if (!DAYS.contains(in.dayOfWeek())) {
+            problems.add(InvalidFieldsException.field("dayOfWeek", ErrorCode.NOT_ALLOWED, Map.of("allowed", DAYS)));
+        } else {
+            day = DayOfWeek.valueOf(in.dayOfWeek());
+        }
+        LocalTime start = time("startTime", in.startTime(), problems);
+        LocalTime end = time("endTime", in.endTime(), problems);
+        if (start != null && end != null && !end.isAfter(start)) {
+            problems.add(InvalidFieldsException.field("endTime", ErrorCode.OUT_OF_RANGE, Map.of("min",
+                    in.startTime(), "max", LAST_END)));
+        }
+        version(in.version(), problems);
+        if (!problems.isEmpty()) {
+            throw new InvalidFieldsException(problems);
+        }
+        DayOfWeek newDay = day;
+        return guard.underBookingLock(doctorId, () -> {
+            Row w = guarded(doctorId, windowId, in.version());
+            clash(doctorId, newDay, start, end, windowId).ifPresent(c -> {
+                throw overlap(c);
+            });
+            OffsetDateTime now = OffsetDateTime.ofInstant(clock.now(), ZoneOffset.UTC);
+            try {
+                jdbc.update("update practitioner.availability_window set day_of_week = ?, start_time = ?, end_time = ?,"
+                        + " version = version + 1, updated_at = ? where id = ?", newDay.getValue(), start, end, now,
+                        w.id());
+            } catch (DataIntegrityViolationException e) {
+                if (ViolatedConstraint.sqlStateOf(e).filter("23P01"::equals).isPresent()) {
+                    throw CodedException.of(ErrorCode.WINDOW_OVERLAP, "refused by window_no_overlap_ex");
+                }
+                throw e;
+            }
+            events.publishEvent(new AvailabilityChanged(doctorId));
+            return views(doctorId, rows(doctorId, windowId)).getFirst();
+        });
+    }
+
+    /** EP-093: checks the body, then, under the lock, the bookings and the version; {@code active} false and EV-11. */
+    @Transactional
+    @PreAuthorize("hasAuthority('PRACTICE_MANAGE')")
+    public void deactivate(long accountId, long windowId, Deactivate in) {
+        long doctorId = access.doctorOf(accountId);
+        List<Problem.FieldProblem> problems = new ArrayList<>();
+        unknown(in.unknownFields(), problems);
+        version(in.version(), problems);
+        if (!problems.isEmpty()) {
+            throw new InvalidFieldsException(problems);
+        }
+        guard.underBookingLock(doctorId, () -> {
+            Row w = guarded(doctorId, windowId, in.version());
+            jdbc.update("update practitioner.availability_window set active = false, version = version + 1,"
+                    + " updated_at = ? where id = ?", OffsetDateTime.ofInstant(clock.now(), ZoneOffset.UTC), w.id());
+            events.publishEvent(new AvailabilityChanged(doctorId));
+            return null;
+        });
+    }
+
+    /**
+     * Under the lock: the caller's active window of an active offering (404 otherwise), with no future booking inside
+     * it (409 WINDOW_HAS_BOOKINGS), at the version the screen read (409 VERSION_CONFLICT). SQ-07's order: the bookings
+     * first, then the version.
+     */
+    private Row guarded(long doctorId, long windowId, int version) {
+        Row w = rows(doctorId, windowId).stream().findFirst().orElseThrow(() -> CodedException.of(
+                ErrorCode.NOT_FOUND, "no active window " + windowId + " for doctor " + doctorId));
+        FutureUsage u = guard.windowUsage(doctorId, List.of(w.span())).get(w.id());
+        if (u.futureBookingCount() > 0) {
+            Map<String, Object> params = new java.util.LinkedHashMap<>();
+            params.put("windowId", w.id());
+            params.put("offeringId", w.offeringId());
+            params.put("count", u.futureBookingCount());
+            params.put("firstDate", u.firstBookingDate().toString());
+            throw CodedException.of(ErrorCode.WINDOW_HAS_BOOKINGS, "window " + w.id() + " has future bookings",
+                    params);
+        }
+        if (w.version() != version) {
+            throw CodedException.of(ErrorCode.VERSION_CONFLICT, "window " + w.id() + " is at version " + w.version());
+        }
+        return w;
+    }
+
+    private static void unknown(List<String> names, List<Problem.FieldProblem> problems) {
+        names.stream().sorted().forEach(name -> problems.add(InvalidFieldsException.field(name,
+                ErrorCode.NOT_ALLOWED, Map.of("allowed", List.of()))));
+    }
+
+    private static void version(Integer version, List<Problem.FieldProblem> problems) {
+        if (version == null) {
+            problems.add(InvalidFieldsException.field("version", ErrorCode.REQUIRED));
+        } else if (version < 0) {
+            problems.add(InvalidFieldsException.field("version", ErrorCode.OUT_OF_RANGE, Map.of("min", 0)));
+        }
     }
 
     private static LocalTime time(String field, String value, List<Problem.FieldProblem> problems) {
