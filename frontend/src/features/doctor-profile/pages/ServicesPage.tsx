@@ -36,6 +36,7 @@ import { ApiError } from '../../../shared/api/errors';
 import { ErrorNotice } from '../../../shared/ui/ErrorNotice';
 import { useSavedToast } from '../../../shared/ui/SavedToast';
 import { Ltr } from '../../../shared/ui/Ltr';
+import { FEATURES } from '../../../shared/lib/features';
 
 const SHOWN_ROWS = 5;
 const LABEL_MAX = 60;
@@ -73,7 +74,11 @@ function ServicesCard({ data }: { data: PracticeServices }) {
 
   const onSave = () =>
     save.mutate(
-      { selectedServiceCodes: selected, customLabels: labels.map((l) => ({ id: l.id, text: l.text, catalogCode: l.catalogCode })) },
+      {
+        selectedServiceCodes: selected,
+        // Deferred: the server takes no own labels until they ship.
+        customLabels: FEATURES.customServiceLabels ? labels.map((l) => ({ id: l.id, text: l.text, catalogCode: l.catalogCode })) : [],
+      },
       {
         onSuccess: (fresh) => {
           setLabels(fresh.customLabels.map((l) => ({ id: l.id, text: l.text, catalogCode: l.catalogCode })));
@@ -128,50 +133,54 @@ function ServicesCard({ data }: { data: PracticeServices }) {
           </Anchor>
         )}
 
-        <Title order={3} fz="h5" mt="sm">
-          {t('services.ownTitle')}
-        </Title>
-        <Grid gap="sm" align="flex-end">
-          <Grid.Col span={{ base: 12, sm: 6 }}>
-            <TextInput label={t('services.label')} maxLength={LABEL_MAX} value={newText} onChange={(e) => setNewText(e.currentTarget.value)} />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, sm: 6 }}>
-            <Select
-              label={t('services.searchAs')}
-              data={catalogOptions}
-              value={newCode}
-              onChange={(v) => setNewCode(v ?? '')}
-              allowDeselect={false}
-            />
-          </Grid.Col>
-        </Grid>
-        <Text size="xs" c="dimmed">
-          {t('services.sameAsHelp')}
-        </Text>
-        <Button
-          variant="light"
-          leftSection={<IconPlus size={16} aria-hidden />}
-          disabled={!newText.trim() || labels.length >= LABELS_MAX}
-          onClick={addLabel}
-          style={{ alignSelf: 'flex-start', minHeight: 'var(--touch-target)' }}
-        >
-          {t('services.addLabel')}
-        </Button>
-        {labels.length > 0 && (
-          <Group gap="xs">
-            {labels.map((l, i) => (
-              <Paper key={`${l.id ?? 'new'}-${i}`} withBorder radius="xl" px="sm" py={4}>
-                <Group gap={4} wrap="nowrap">
-                  <Text size="sm">{labelText(l)}</Text>
-                  <CloseButton size="sm" aria-label={t('services.removeLabel', { label: l.text })} onClick={() => setLabels(labels.filter((_, j) => j !== i))} />
-                </Group>
-              </Paper>
-            ))}
-          </Group>
+        {FEATURES.customServiceLabels && (
+          <>
+            <Title order={3} fz="h5" mt="sm">
+              {t('services.ownTitle')}
+            </Title>
+            <Grid gap="sm" align="flex-end">
+              <Grid.Col span={{ base: 12, sm: 6 }}>
+                <TextInput label={t('services.label')} maxLength={LABEL_MAX} value={newText} onChange={(e) => setNewText(e.currentTarget.value)} />
+              </Grid.Col>
+              <Grid.Col span={{ base: 12, sm: 6 }}>
+                <Select
+                  label={t('services.searchAs')}
+                  data={catalogOptions}
+                  value={newCode}
+                  onChange={(v) => setNewCode(v ?? '')}
+                  allowDeselect={false}
+                />
+              </Grid.Col>
+            </Grid>
+            <Text size="xs" c="dimmed">
+              {t('services.sameAsHelp')}
+            </Text>
+            <Button
+              variant="light"
+              leftSection={<IconPlus size={16} aria-hidden />}
+              disabled={!newText.trim() || labels.length >= LABELS_MAX}
+              onClick={addLabel}
+              style={{ alignSelf: 'flex-start', minHeight: 'var(--touch-target)' }}
+            >
+              {t('services.addLabel')}
+            </Button>
+            {labels.length > 0 && (
+              <Group gap="xs">
+                {labels.map((l, i) => (
+                  <Paper key={`${l.id ?? 'new'}-${i}`} withBorder radius="xl" px="sm" py={4}>
+                    <Group gap={4} wrap="nowrap">
+                      <Text size="sm">{labelText(l)}</Text>
+                      <CloseButton size="sm" aria-label={t('services.removeLabel', { label: l.text })} onClick={() => setLabels(labels.filter((_, j) => j !== i))} />
+                    </Group>
+                  </Paper>
+                ))}
+              </Group>
+            )}
+            <Text size="xs" c="dimmed">
+              {t('services.unlistedNote')}
+            </Text>
+          </>
         )}
-        <Text size="xs" c="dimmed">
-          {t('services.unlistedNote')}
-        </Text>
 
         {save.error ? <ErrorNotice error={save.error} /> : null}
         <Button onClick={onSave} loading={save.isPending} style={{ alignSelf: 'flex-end', minHeight: 'var(--touch-target)' }}>

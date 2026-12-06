@@ -1,6 +1,8 @@
 {
   "title": "Policies",
   "subtitle": "How patients book you, cancel and see your profile. Each card saves on its own.",
+  "subtitleReadOnly": "How patients book you, cancel and see your profile.",
+  "readOnly": "These are the platform's settings for now. You'll be able to change them in a later version.",
   "loading": "Loading…",
   "save": "Save",
   "defaultMark": "(default)",

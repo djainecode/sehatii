@@ -1,6 +1,8 @@
 {
   "title": "Règles",
   "subtitle": "Comment les patients vous réservent, annulent et voient votre profil. Chaque carte s'enregistre seule.",
+  "subtitleReadOnly": "Comment les patients vous réservent, annulent et voient votre profil.",
+  "readOnly": "Ce sont les réglages de la plateforme pour l'instant. Vous pourrez les modifier dans une prochaine version.",
   "loading": "Chargement…",
   "save": "Enregistrer",
   "defaultMark": "(par défaut)",

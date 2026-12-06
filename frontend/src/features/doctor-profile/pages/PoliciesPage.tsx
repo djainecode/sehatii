@@ -6,6 +6,7 @@ import {
   Card,
   Checkbox,
   Container,
+  Fieldset,
   Group,
   NumberInput,
   Radio,
@@ -16,7 +17,7 @@ import {
   Text,
   Title,
 } from '@mantine/core';
-import { IconAlertTriangle, IconChevronRight } from '@tabler/icons-react';
+import { IconAlertTriangle, IconChevronRight, IconInfoCircle } from '@tabler/icons-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { usePolicies, type Policies } from '../api/offerings';
@@ -27,6 +28,7 @@ import { BlockedNotice } from '../../../shared/ui/BlockedNotice';
 import { DirIcon } from '../../../shared/ui/DirIcon';
 import { ErrorNotice } from '../../../shared/ui/ErrorNotice';
 import { useSavedToast } from '../../../shared/ui/SavedToast';
+import { FEATURES } from '../../../shared/lib/features';
 
 type Channel = components['schemas']['Channel'];
 type OfferingType = components['schemas']['OfferingType'];
@@ -67,13 +69,18 @@ function SectionCard({
             </Text>
           )}
         </div>
-        {children}
+        {/* Deferred (V1-D): the stored values show, disabled, until editing ships. */}
+        <Fieldset variant="unstyled" disabled={!FEATURES.policyEditing}>
+          <Stack gap="sm">{children}</Stack>
+        </Fieldset>
         {blocked ?? (error ? <ErrorNotice error={error} /> : null)}
-        <Group justify="flex-end">
-          <Button onClick={onSave} loading={pending} disabled={!dirty} style={{ minHeight: 'var(--touch-target)' }}>
-            {t('save')}
-          </Button>
-        </Group>
+        {FEATURES.policyEditing && (
+          <Group justify="flex-end">
+            <Button onClick={onSave} loading={pending} disabled={!dirty} style={{ minHeight: 'var(--touch-target)' }}>
+              {t('save')}
+            </Button>
+          </Group>
+        )}
       </Stack>
     </Card>
   );
@@ -166,23 +173,25 @@ function BookingModeCard({ policies }: { policies: Policies }) {
           </Alert>
         )}
         {refusal}
-        <Group justify="flex-end">
-          <Button
-            variant="light"
-            loading={switchMode.isPending}
-            onClick={() =>
-              switchMode.mutate(target, {
-                onSuccess: (r) => {
-                  setLeft(r.offeringsWithoutWindow);
-                  toast.show(tu('saved'));
-                },
-              })
-            }
-            style={{ minHeight: 'var(--touch-target)' }}
-          >
-            {t(`mode.switchTo.${target}`)}
-          </Button>
-        </Group>
+        {FEATURES.bookingModeSwitch && (
+          <Group justify="flex-end">
+            <Button
+              variant="light"
+              loading={switchMode.isPending}
+              onClick={() =>
+                switchMode.mutate(target, {
+                  onSuccess: (r) => {
+                    setLeft(r.offeringsWithoutWindow);
+                    toast.show(tu('saved'));
+                  },
+                })
+              }
+              style={{ minHeight: 'var(--touch-target)' }}
+            >
+              {t(`mode.switchTo.${target}`)}
+            </Button>
+          </Group>
+        )}
       </Stack>
       {toast.node}
     </Card>
@@ -383,7 +392,10 @@ function PolicyCards({ policies }: { policies: Policies }) {
   );
 }
 
-/** DOC-08: policies, /doctor/policies. Each card saves on its own; the booking mode switches at once (FL-22). */
+/**
+ * DOC-08: policies, /doctor/policies. Each card saves on its own; the booking mode switches at once (FL-22).
+ * In the first pass the page reads the values only (FEATURES.policyEditing, FEATURES.bookingModeSwitch).
+ */
 export default function PoliciesPage() {
   const { t } = useTranslation('doctorPolicies');
   const q = usePolicies();
@@ -394,8 +406,13 @@ export default function PoliciesPage() {
           <Title order={1} fz="h2">
             {t('title')}
           </Title>
-          <Text c="dimmed">{t('subtitle')}</Text>
+          <Text c="dimmed">{t(FEATURES.policyEditing ? 'subtitle' : 'subtitleReadOnly')}</Text>
         </div>
+        {!FEATURES.policyEditing && (
+          <Alert color="blue" icon={<IconInfoCircle aria-hidden />}>
+            {t('readOnly')}
+          </Alert>
+        )}
         {q.isLoading ? (
           <Stack gap="md" aria-busy="true" aria-label={t('loading')}>
             <Skeleton height={140} />
@@ -411,9 +428,11 @@ export default function PoliciesPage() {
             <BookingModeCard policies={q.data} />
             {/* Each card keeps its own edits; a saved card compares against the stored values again. */}
             <PolicyCards policies={q.data} />
-            <Text size="xs" c="dimmed">
-              {t('auditNote')}
-            </Text>
+            {FEATURES.policyEditing && (
+              <Text size="xs" c="dimmed">
+                {t('auditNote')}
+              </Text>
+            )}
           </>
         )}
       </Stack>
