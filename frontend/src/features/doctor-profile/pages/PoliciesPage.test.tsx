@@ -7,6 +7,9 @@ import { fail, ok, renderScreen } from '../../admin/test-utils';
 
 const api = vi.hoisted(() => ({ GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() }));
 vi.mock('../../../shared/api/client', () => ({ api }));
+// The editing tests run with the deferred features on; the read-only test turns them off, as the first pass ships.
+const flags = vi.hoisted(() => ({ FEATURES: { policyEditing: true, bookingModeSwitch: true } }));
+vi.mock('../../../shared/lib/features', () => flags);
 
 const policies = {
   bookingMode: 'APPOINTMENTS',
@@ -45,6 +48,8 @@ const card = (title: string) => screen.getByRole('heading', { name: title }).clo
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
+  flags.FEATURES.policyEditing = true;
+  flags.FEATURES.bookingModeSwitch = true;
   api.GET.mockResolvedValue(ok(policies));
   api.PUT.mockReset();
   api.POST.mockReset();
@@ -84,5 +89,17 @@ describe('DOC-08 policies', () => {
     await user.click(await screen.findByRole('button', { name: 'Switch to phone only' }));
     expect(await screen.findByText(/You have 6 future in-person appointments/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Open the agenda/ })).toHaveAttribute('href', '/doctor/agenda?view=day&date=2026-11-09');
+  });
+
+  it('reads the values only in the first pass', async () => {
+    flags.FEATURES.policyEditing = false;
+    flags.FEATURES.bookingModeSwitch = false;
+    renderScreen(<PoliciesPage />, '/doctor/policies');
+    await screen.findByRole('heading', { name: 'Who can book' });
+    expect(screen.getByText(/You'll be able to change them in a later version/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Switch to phone only' })).not.toBeInTheDocument();
+    expect(within(card('Who can book')).getByLabelText('Guests with a verified phone (default)')).toBeChecked();
+    expect(within(card('Who can book')).getByLabelText('Guests with a verified phone (default)')).toBeDisabled();
   });
 });

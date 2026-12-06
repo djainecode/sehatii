@@ -24,6 +24,9 @@ const REAL_PATHS = [
   '^/api/v1/guest/manage/(start|verify)(\\?.*)?$',
   '^/api/v1/practice/agenda(\\?.*)?$',
   '^/api/v1/practice/appointments/[0-9]+(\\?.*)?$',
+  // Slice 4: profile (not the photo), setup status, policies (read only), offerings, services (not the notice dismissal) and types.
+  '^/api/v1/practice/(profile|setup-status|policies|services|offerings|consultation-types)(\\?.*)?$',
+  '^/api/v1/practice/(offerings|consultation-types)/[0-9]+(/(deactivate|reactivate))?(\\?.*)?$',
 ];
 
 const toReal: ProxyOptions = {

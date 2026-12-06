@@ -32,6 +32,7 @@ import { ErrorNotice } from '../../../shared/ui/ErrorNotice';
 import { FileUploadField } from '../../../shared/ui/FileUploadField';
 import { Ltr, Name } from '../../../shared/ui/Ltr';
 import { useSavedToast } from '../../../shared/ui/SavedToast';
+import { FEATURES } from '../../../shared/lib/features';
 import { useIsWide } from '../../../shared/lib/useIsWide';
 
 const BIO_MAX = 1000;
@@ -126,7 +127,8 @@ function ProfileForm({ profile }: { profile: PracticeProfile }) {
         bio: v.bio.trim() ? { text: v.bio.trim(), language: v.bioLanguage } : null,
         spokenLanguageCodes: v.languages,
         publicPhone: v.publicPhone.trim() || null,
-        coverageAgreement: v.coverageAgreement,
+        // Deferred (V1-D): the server takes only the default until the label ships.
+        coverageAgreement: FEATURES.coverageAgreement ? v.coverageAgreement : false,
       },
       { onSuccess: (p) => { setV(valuesOf(p)); toast.show(tu('saved')); } },
     );
@@ -178,7 +180,7 @@ function ProfileForm({ profile }: { profile: PracticeProfile }) {
   const form = (
     <Stack gap="md">
       {locked}
-      {photo}
+      {FEATURES.profilePhoto && photo}
       <Textarea
         label={t('profile.bio')}
         description={<Ltr>{`${v.bio.length} / ${BIO_MAX}`}</Ltr>}
@@ -235,20 +237,22 @@ function ProfileForm({ profile }: { profile: PracticeProfile }) {
         }}
         error={phoneError}
       />
-      <Input.Wrapper label={t('profile.agreement')} description={t('profile.agreementHelp')} inputWrapperOrder={['label', 'input', 'description']}>
-        <Group gap="sm" mt={4}>
-          <Checkbox
-            label={t('profile.agreementLabel')}
-            checked={v.coverageAgreement}
-            onChange={(e) => setV({ ...v, coverageAgreement: e.currentTarget.checked })}
-          />
-          {!v.coverageAgreement && (
-            <Text size="sm" c="dimmed">
-              {t('profile.notDeclared')}
-            </Text>
-          )}
-        </Group>
-      </Input.Wrapper>
+      {FEATURES.coverageAgreement && (
+        <Input.Wrapper label={t('profile.agreement')} description={t('profile.agreementHelp')} inputWrapperOrder={['label', 'input', 'description']}>
+          <Group gap="sm" mt={4}>
+            <Checkbox
+              label={t('profile.agreementLabel')}
+              checked={v.coverageAgreement}
+              onChange={(e) => setV({ ...v, coverageAgreement: e.currentTarget.checked })}
+            />
+            {!v.coverageAgreement && (
+              <Text size="sm" c="dimmed">
+                {t('profile.notDeclared')}
+              </Text>
+            )}
+          </Group>
+        </Input.Wrapper>
+      )}
       {update.error && !placed ? <ErrorNotice error={update.error} /> : null}
       <Button onClick={save} loading={update.isPending} style={{ alignSelf: 'flex-end', minHeight: 'var(--touch-target)' }}>
         {t('profile.save')}

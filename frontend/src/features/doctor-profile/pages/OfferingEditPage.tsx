@@ -18,6 +18,7 @@ import {
 import { IconChevronLeft, IconChevronRight, IconInfoCircle } from '@tabler/icons-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { FEATURES } from '../../../shared/lib/features';
 import {
   useCreateOffering,
   useOffering,
@@ -130,7 +131,7 @@ function OfferingForm({ type, offering, policies }: { type: OfferingType; offeri
       setAreasError(t('coverage.required'));
       ok = false;
     } else setAreasError(undefined);
-    const price = ov.price === '' ? null : Number(ov.price);
+    const price = !FEATURES.offeringOverrides || ov.price === '' ? null : Number(ov.price);
     if (price !== null && (!Number.isInteger(price) || price < 0 || price > 1_000_000)) {
       setPriceError(tc('fieldErrors.OUT_OF_RANGE'));
       ok = false;
@@ -154,10 +155,15 @@ function OfferingForm({ type, offering, policies }: { type: OfferingType; offeri
           }
         : null,
       coverageAreas: type === 'HOME' ? areas : null,
-      slotLengthMinutes: ov.slotLength ? Number(ov.slotLength) : null,
-      price: ov.price === '' ? null : Number(ov.price),
-      cancellationWindowHours: ov.cancellationWindow ? (Number(ov.cancellationWindow) as CancellationWindowHours) : null,
-      modificationPolicy: (ov.modificationPolicy || null) as ModificationPolicy | null,
+      // Deferred: without the overrides the offering inherits every practice default (null).
+      ...(FEATURES.offeringOverrides
+        ? {
+            slotLengthMinutes: ov.slotLength ? Number(ov.slotLength) : null,
+            price: ov.price === '' ? null : Number(ov.price),
+            cancellationWindowHours: ov.cancellationWindow ? (Number(ov.cancellationWindow) as CancellationWindowHours) : null,
+            modificationPolicy: (ov.modificationPolicy || null) as ModificationPolicy | null,
+          }
+        : { slotLengthMinutes: null, price: null, cancellationWindowHours: null, modificationPolicy: null }),
     };
     const onSuccess = () => navigate('/doctor/offerings', { state: { saved: true } });
     if (offering) update.mutate(body, { onSuccess });
@@ -291,7 +297,7 @@ function OfferingForm({ type, offering, policies }: { type: OfferingType; offeri
       )}
       {wide ? (
         <Grid gap="lg">
-          <Grid.Col span={7}>
+          <Grid.Col span={FEATURES.offeringOverrides ? 7 : 12}>
             <Card withBorder padding="lg">
               <Stack gap="sm">
                 <Title order={2} fz="h4">
@@ -301,16 +307,18 @@ function OfferingForm({ type, offering, policies }: { type: OfferingType; offeri
               </Stack>
             </Card>
           </Grid.Col>
-          <Grid.Col span={5}>
-            <Card withBorder padding="lg">
-              <Stack gap="sm">
-                <Title order={2} fz="h4">
-                  {t('overrides.title')}
-                </Title>
-                {overrides}
-              </Stack>
-            </Card>
-          </Grid.Col>
+          {FEATURES.offeringOverrides && (
+            <Grid.Col span={5}>
+              <Card withBorder padding="lg">
+                <Stack gap="sm">
+                  <Title order={2} fz="h4">
+                    {t('overrides.title')}
+                  </Title>
+                  {overrides}
+                </Stack>
+              </Card>
+            </Grid.Col>
+          )}
         </Grid>
       ) : (
         <>
@@ -322,12 +330,14 @@ function OfferingForm({ type, offering, policies }: { type: OfferingType; offeri
               {place}
             </Stack>
           </Card>
-          <Accordion variant="contained" defaultValue={type === 'HOME' ? null : 'overrides'}>
-            <Accordion.Item value="overrides">
-              <Accordion.Control>{t('overrides.title')}</Accordion.Control>
-              <Accordion.Panel>{overrides}</Accordion.Panel>
-            </Accordion.Item>
-          </Accordion>
+          {FEATURES.offeringOverrides && (
+            <Accordion variant="contained" defaultValue={type === 'HOME' ? null : 'overrides'}>
+              <Accordion.Item value="overrides">
+                <Accordion.Control>{t('overrides.title')}</Accordion.Control>
+                <Accordion.Panel>{overrides}</Accordion.Panel>
+              </Accordion.Item>
+            </Accordion>
+          )}
         </>
       )}
       {generalError ? <ErrorNotice error={generalError} /> : null}
