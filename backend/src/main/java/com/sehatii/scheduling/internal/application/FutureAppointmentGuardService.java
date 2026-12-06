@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Scheduling's implementation of IF-08 ({@link FutureAppointmentGuard}): the booking engine's lock
  * ({@link BookingService#lockDoctor}) and the counts of future occupying appointments (an offering's, slice 4; the
- * windows', slice 5), on scheduling's own table. Each joins the caller's transaction (L-2).
+ * windows' and a date range's, slice 5), on scheduling's own table. Each joins the caller's transaction (L-2).
  */
 @Service
 class FutureAppointmentGuardService implements FutureAppointmentGuard {
@@ -57,6 +57,19 @@ class FutureAppointmentGuardService implements FutureAppointmentGuard {
                             : first.toInstant().atZone(Clock.ZONE).toLocalDate();
                     return new FutureUsage(rs.getLong(1), date);
                 }, offeringId, OffsetDateTime.ofInstant(clock.now(), ZoneOffset.UTC));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public FutureUsage dateRangeUsage(long doctorId, LocalDate from, LocalDate to) {
+        return jdbc.queryForObject("select count(*), min(start_at) from scheduling.appointment where doctor_id = ?"
+                + " and status in (" + OCCUPYING + ") and end_at > ? and (start_at at time zone '" + Clock.ZONE.getId()
+                + "')::date between ? and ?", (rs, n) -> {
+                    Timestamp first = rs.getTimestamp(2);
+                    LocalDate date = first == null ? null
+                            : first.toInstant().atZone(Clock.ZONE).toLocalDate();
+                    return new FutureUsage(rs.getLong(1), date);
+                }, doctorId, OffsetDateTime.ofInstant(clock.now(), ZoneOffset.UTC), from, to);
     }
 
     @Override
