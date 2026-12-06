@@ -41,6 +41,13 @@ public interface FutureAppointmentGuard {
      */
     Map<Long, FutureUsage> windowUsage(long doctorId, Collection<WindowSpan> windows);
 
+    /**
+     * The doctor's future appointments in an occupying status, any offering, whose local start date (Algeria time) is
+     * from {@code from} to {@code to}, both included: their count and the first one's local date (slice 5, D3; EP-096's
+     * guard, FR-OFF-06). Call it inside {@link #underBookingLock} before a day off is written.
+     */
+    FutureUsage dateRangeUsage(long doctorId, LocalDate from, LocalDate to);
+
     /** A window as {@link #windowUsage} needs it: its offering, its day and its local times (the end exclusive). */
     record WindowSpan(long windowId, long offeringId, DayOfWeek day, LocalTime start, LocalTime end) {
     }
