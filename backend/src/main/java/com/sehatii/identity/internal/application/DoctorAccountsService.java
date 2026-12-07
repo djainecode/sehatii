@@ -14,7 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * IF-02 {@link DoctorAccounts}, the doctor seed's method (S9-21 A, S9-22 B; seed guide 0.3, section 6.1). It runs in
+ * IF-02 {@link DoctorAccounts}: the doctor seed's method (S9-21 A, S9-22 B; seed guide 0.3, section 6.1) and, from
+ * slice 3, {@link #checkFree}. The seed's method runs in
  * the caller's transaction, so a doctor's account and its practitioner rows commit together or not at all. Nothing
  * here logs: the seed logs what it did, by account id, and never a password.
  */
@@ -31,6 +32,12 @@ class DoctorAccountsService implements DoctorAccounts {
         this.rows = rows;
         this.passwords = passwords;
         this.clock = clock;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Availability checkFree(String email, String phoneE164) {
+        return new Availability(!accounts.existsByEmailIgnoreCase(email), !accounts.existsByPhone(phoneE164));
     }
 
     @Override

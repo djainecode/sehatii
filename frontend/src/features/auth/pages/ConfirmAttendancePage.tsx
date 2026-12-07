@@ -6,10 +6,10 @@ import { IconCircleCheck, IconCircleX } from '@tabler/icons-react';
 import { api } from '../../../shared/api/client';
 import { useFragmentToken } from '../../../shared/links/useFragmentToken';
 import { formatDate, formatTime } from '../../../shared/lib/format';
-import type { components } from '../../../shared/api/schema';
+import type { paths } from '../../../shared/api/schema';
 import classes from './AuthPage.module.css';
 
-type AttendanceConfirmed = components['schemas']['AttendanceConfirmation'];
+type AttendanceConfirmed = paths['/api/v1/links/confirm-attendance']['post']['responses']['200']['content']['application/json'];
 type Status = 'loading' | 'confirmed' | 'invalid';
 
 export function ConfirmAttendancePage() {

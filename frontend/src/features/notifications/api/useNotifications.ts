@@ -39,8 +39,8 @@ export function useMarkNotificationRead() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: number) => {
-      await api.POST('/api/v1/me/notifications/{id}/read', {
-        params: { path: { id } },
+      await api.POST('/api/v1/me/notifications/{notificationId}/read', {
+        params: { path: { notificationId: id } },
       });
     },
     onSuccess: () => {
