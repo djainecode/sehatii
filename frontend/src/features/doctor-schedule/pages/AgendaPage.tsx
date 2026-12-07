@@ -37,6 +37,7 @@ import { AttendanceChip, StatusBadge } from '../../../shared/ui/StatusBadge';
 import { useSavedToast } from '../../../shared/ui/SavedToast';
 import { formatTime, localDateOf, todayLocal, weekdayShort } from '../../../shared/lib/format';
 import { useIsWide } from '../../../shared/lib/useIsWide';
+import { FEATURES } from '../../../shared/lib/features';
 
 type View = 'day' | 'week';
 const isDate = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && dayjs(s).isValid();
@@ -336,9 +337,11 @@ export default function AgendaPage() {
             {t('title')}
           </Title>
           {/* DOC-03: a phone or walk-in appointment. */}
-          <Button component={Link} to="/doctor/appointments/new" leftSection={<IconPlus size={16} aria-hidden />} style={{ minHeight: 'var(--touch-target)' }}>
-            {t('add.open')}
-          </Button>
+          {FEATURES.manualAppointments && (
+            <Button component={Link} to="/doctor/appointments/new" leftSection={<IconPlus size={16} aria-hidden />} style={{ minHeight: 'var(--touch-target)' }}>
+              {t('add.open')}
+            </Button>
+          )}
         </Group>
         <SetupChecklist />
         {dateBar}

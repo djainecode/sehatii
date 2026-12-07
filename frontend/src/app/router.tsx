@@ -16,6 +16,7 @@ import { LinkResultPage } from '../features/auth/pages/LinkResultPage';
 import { SimulatedSmsPage } from '../features/notifications/pages/SimulatedSmsPage';
 
 import { ProfilePage } from '../features/placeholders';
+import { FEATURES } from '../shared/lib/features';
 
 // Developer 3: the doctor side and admin. Pages load on demand.
 const DoctorApplicationPage = lazy(() => import('../features/doctor-onboarding/pages/ApplicationPage'));
@@ -124,7 +125,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/doctor/agenda', element: page(<AgendaPage />) },
           { path: '/agenda', element: <Navigate to="/doctor/agenda" replace /> },
-          { path: '/doctor/appointments/new', element: page(<AddAppointmentPage />) },
+          { path: '/doctor/appointments/new', element: FEATURES.manualAppointments ? page(<AddAppointmentPage />) : <Navigate to="/doctor/agenda" replace /> },
 
           { path: '/doctor/schedule', element: page(<ScheduleBuilderPage />) },
           { path: '/schedule', element: <Navigate to="/doctor/schedule" replace /> },
@@ -139,7 +140,7 @@ export const routes: RouteObject[] = [
           { path: '/services', element: <Navigate to="/doctor/services" replace /> },
 
           { path: '/doctor/profile', element: page(<DoctorProfileEditPage />) },
-          { path: '/doctor/policies', element: page(<DoctorPoliciesPage />) },
+          { path: '/doctor/policies', element: FEATURES.policiesPage ? page(<DoctorPoliciesPage />) : <Navigate to="/doctor/agenda" replace /> },
           { path: '/policies', element: <Navigate to="/doctor/policies" replace /> },
         ],
       },
@@ -150,12 +151,12 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/admin/applications', element: page(<ApplicationsQueuePage />) },
           { path: '/admin/applications/:id', element: page(<ApplicationReviewPage />) },
-          { path: '/admin', element: page(<AdminDashboardPage />) },
+          { path: '/admin', element: FEATURES.adminDashboard ? page(<AdminDashboardPage />) : <Navigate to="/admin/applications" replace /> },
           { path: '/admin/dashboard', element: <Navigate to="/admin" replace /> },
-          { path: '/admin/users', element: page(<UsersPage />) },
-          { path: '/admin/reference', element: page(<ReferenceDataPage />) },
-          { path: '/admin/services', element: page(<ServiceCatalogPage />) },
-          { path: '/admin/audit', element: page(<AuditLogPage />) },
+          { path: '/admin/users', element: FEATURES.adminUsers ? page(<UsersPage />) : <Navigate to="/admin/applications" replace /> },
+          { path: '/admin/reference', element: FEATURES.adminReferenceData ? page(<ReferenceDataPage />) : <Navigate to="/admin/applications" replace /> },
+          { path: '/admin/services', element: FEATURES.adminServiceCatalog ? page(<ServiceCatalogPage />) : <Navigate to="/admin/applications" replace /> },
+          { path: '/admin/audit', element: FEATURES.adminAuditLog ? page(<AuditLogPage />) : <Navigate to="/admin/applications" replace /> },
         ],
       },
 

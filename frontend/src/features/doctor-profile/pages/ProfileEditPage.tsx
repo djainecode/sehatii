@@ -270,12 +270,14 @@ function ProfileForm({ profile }: { profile: PracticeProfile }) {
         <Text size="xs" c="dimmed">
           {t('profile.previewHelp')}
         </Text>
-        <Anchor component={Link} to="/doctor/policies" size="sm">
-          {t('profile.changeExposure')}{' '}
-          <DirIcon>
-            <IconChevronRight size={14} aria-hidden />
-          </DirIcon>
-        </Anchor>
+        {FEATURES.policiesPage && (
+          <Anchor component={Link} to="/doctor/policies" size="sm">
+            {t('profile.changeExposure')}{' '}
+            <DirIcon>
+              <IconChevronRight size={14} aria-hidden />
+            </DirIcon>
+          </Anchor>
+        )}
       </Stack>
     </Card>
   );

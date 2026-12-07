@@ -257,12 +257,14 @@ function OfferingForm({ type, offering, policies }: { type: OfferingType; offeri
         onChange={(v) => setOv({ ...ov, modificationPolicy: v ?? '' })}
         allowDeselect={false}
       />
-      <Anchor component={Link} to="/doctor/policies" size="sm">
-        {t('overrides.changeDefaults')}{' '}
-        <DirIcon>
-          <IconChevronRight size={14} aria-hidden />
-        </DirIcon>
-      </Anchor>
+      {FEATURES.policiesPage && (
+        <Anchor component={Link} to="/doctor/policies" size="sm">
+          {t('overrides.changeDefaults')}{' '}
+          <DirIcon>
+            <IconChevronRight size={14} aria-hidden />
+          </DirIcon>
+        </Anchor>
+      )}
     </Stack>
   );
 

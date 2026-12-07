@@ -28,6 +28,7 @@ import { NotificationBell } from '../../../features/notifications/components/Not
 import { EmailVerificationBanner } from '../../../features/auth/components/EmailVerificationBanner';
 import { MyAppointmentsLink } from '../../../features/appointments/components/MyAppointmentsLink';
 import classes from './AppShell.module.css';
+import { FEATURES } from '../../lib/features';
 
 const LANGUAGES = [
   { value: 'en', label: 'English' },
@@ -146,31 +147,43 @@ export function AppShell() {
                         >
                           {t('nav.profile')}
                         </Menu.Item>
-                        <Menu.Item leftSection={<IconAdjustments size={16} />} component={Link} to="/doctor/policies">
-                          {t('nav.policies')}
-                        </Menu.Item>
+                        {FEATURES.policiesPage && (
+                          <Menu.Item leftSection={<IconAdjustments size={16} />} component={Link} to="/doctor/policies">
+                            {t('nav.policies')}
+                          </Menu.Item>
+                        )}
                       </>
                     )}
                     {account.role === 'ADMIN' && (
                       <>
-                        <Menu.Item leftSection={<IconLayoutDashboard size={16} />} component={Link} to="/admin">
-                          {t('nav.dashboard')}
-                        </Menu.Item>
+                        {FEATURES.adminDashboard && (
+                          <Menu.Item leftSection={<IconLayoutDashboard size={16} />} component={Link} to="/admin">
+                            {t('nav.dashboard')}
+                          </Menu.Item>
+                        )}
                         <Menu.Item leftSection={<IconFileCheck size={16} />} component={Link} to="/admin/applications">
                           {t('nav.applications')}
                         </Menu.Item>
-                        <Menu.Item leftSection={<IconUsers size={16} />} component={Link} to="/admin/users">
-                          {t('nav.users')}
-                        </Menu.Item>
-                        <Menu.Item leftSection={<IconDatabase size={16} />} component={Link} to="/admin/reference">
-                          {t('nav.reference')}
-                        </Menu.Item>
-                        <Menu.Item leftSection={<IconListDetails size={16} />} component={Link} to="/admin/services">
-                          {t('nav.services')}
-                        </Menu.Item>
-                        <Menu.Item leftSection={<IconHistory size={16} />} component={Link} to="/admin/audit">
-                          {t('nav.audit')}
-                        </Menu.Item>
+                        {FEATURES.adminUsers && (
+                          <Menu.Item leftSection={<IconUsers size={16} />} component={Link} to="/admin/users">
+                            {t('nav.users')}
+                          </Menu.Item>
+                        )}
+                        {FEATURES.adminReferenceData && (
+                          <Menu.Item leftSection={<IconDatabase size={16} />} component={Link} to="/admin/reference">
+                            {t('nav.reference')}
+                          </Menu.Item>
+                        )}
+                        {FEATURES.adminServiceCatalog && (
+                          <Menu.Item leftSection={<IconListDetails size={16} />} component={Link} to="/admin/services">
+                            {t('nav.services')}
+                          </Menu.Item>
+                        )}
+                        {FEATURES.adminAuditLog && (
+                          <Menu.Item leftSection={<IconHistory size={16} />} component={Link} to="/admin/audit">
+                            {t('nav.audit')}
+                          </Menu.Item>
+                        )}
                       </>
                     )}
 
