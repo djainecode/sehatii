@@ -88,12 +88,10 @@ class DoctorSeed {
         int refused = 0;
         if (!missing.isEmpty()) {
             checkPassword();
-            long adminId = accountDirectory.activeAdminIds().stream().findFirst().orElseThrow(() ->
-                    new IllegalStateException("The doctor seed needs an active admin to decide the seeded"
-                            + " applications, and none exists. The first admin (AC-07) is created at startup from"
-                            + " SEHATII_FIRST_ADMIN_EMAIL and SEHATII_FIRST_ADMIN_PASSWORD."));
+            long adminId = deciderId();
             for (Doctor doctor : missing) {
-                SeededDoctorAccount.Outcome outcome = transaction.execute(status -> seedOne(doctor, adminId));
+                SeededDoctorAccount.Outcome outcome = transaction.execute(status -> write(doctor, Policies.SEED,
+                        adminId));
                 switch (outcome) {
                     case CREATED -> created++;
                     case ADOPTED -> adopted++;
@@ -124,7 +122,31 @@ class DoctorSeed {
         return published == null ? 0 : published;
     }
 
-    private SeededDoctorAccount.Outcome seedOne(Doctor d, long adminId) {
+    /** The first admin's id, who decides and verifies the seeded applications (AC-07 creates it at startup). */
+    long deciderId() {
+        return accountDirectory.activeAdminIds().stream().findFirst().orElseThrow(() ->
+                new IllegalStateException("The doctor seed needs an active admin to decide the seeded"
+                        + " applications, and none exists. The first admin (AC-07) is created at startup from"
+                        + " SEHATII_FIRST_ADMIN_EMAIL and SEHATII_FIRST_ADMIN_PASSWORD."));
+    }
+
+    /**
+     * The policies and spoken languages a seeded doctor is written with. {@link #SEED} is V010's defaults with Arabic
+     * and French, the four test doctors' values; the generator varies them (slice 8's D4).
+     */
+    record Policies(List<String> spokenLanguages, String minimumLevel, String modificationPolicy,
+            int cancellationWindowHours, int horizonWeeks, int defaultSlotLengthMinutes) {
+
+        static final Policies SEED = new Policies(SeedData.SPOKEN_LANGUAGES, SeedData.MINIMUM_LEVEL,
+                SeedData.MODIFICATION_POLICY, SeedData.CANCELLATION_WINDOW_HOURS, SeedData.HORIZON_WEEKS,
+                SeedData.DEFAULT_SLOT_LENGTH_MINUTES);
+    }
+
+    /**
+     * One doctor, in the caller's transaction: the account through identity (IF-02), then every practitioner row. The
+     * doctor seed calls it for the four test doctors, and the seed generator for its doctors (slice 8's D4).
+     */
+    SeededDoctorAccount.Outcome write(Doctor d, Policies policies, long adminId) {
         SeededDoctorAccount account = doctorAccounts.ensureSeededDoctor(
                 new SeedDoctor(d.firstName(), d.familyName(), d.email(), d.phone(), SeedData.LANGUAGE), password,
                 accountId -> Boolean.TRUE.equals(jdbc.queryForObject(
@@ -161,11 +183,11 @@ class DoctorSeed {
                 + " default_slot_length_minutes, price_visibility, profile_exposure, allowed_email, allowed_sms,"
                 + " created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?, ?, ?)"
                 + " returning id", Long.class, accountId, applicationId, d.slug(), d.specialtyCode(),
-                d.licenceNumber(), d.licenceKey(), now, adminId, SeedData.BOOKING_MODE, SeedData.MINIMUM_LEVEL,
-                SeedData.MODIFICATION_POLICY, SeedData.CANCELLATION_WINDOW_HOURS, SeedData.HORIZON_WEEKS,
-                SeedData.DEFAULT_SLOT_LENGTH_MINUTES, SeedData.PRICE_VISIBILITY, SeedData.PROFILE_EXPOSURE,
+                d.licenceNumber(), d.licenceKey(), now, adminId, SeedData.BOOKING_MODE, policies.minimumLevel(),
+                policies.modificationPolicy(), policies.cancellationWindowHours(), policies.horizonWeeks(),
+                policies.defaultSlotLengthMinutes(), SeedData.PRICE_VISIBILITY, SeedData.PROFILE_EXPOSURE,
                 d.allowedSms(), now, now);
-        for (String language : SeedData.SPOKEN_LANGUAGES) {
+        for (String language : policies.spokenLanguages()) {
             jdbc.update("insert into practitioner.doctor_spoken_language (doctor_id, language_code, created_at,"
                     + " updated_at) values (?, ?, ?, ?)", doctorId, language, now, now);
         }
@@ -202,13 +224,13 @@ class DoctorSeed {
     }
 
     /** The profile of a seeded doctor, by licence key: {doctor id, account id}. */
-    private Optional<long[]> profileOf(Doctor d) {
+    Optional<long[]> profileOf(Doctor d) {
         return jdbc.query("select id, account_id from practitioner.doctor_profile where licence_key = ?",
                 (rs, n) -> new long[] { rs.getLong(1), rs.getLong(2) }, d.licenceKey()).stream().findFirst();
     }
 
     /** The password, checked before anything is written; the message names the key and the variable, never the value. */
-    private void checkPassword() {
+    void checkPassword() {
         if (password.isBlank()) {
             throw new IllegalStateException("The doctor seed (sehatii.seed.enabled) has doctors to create, so"
                     + " sehatii.seed.doctor-password must be set. In the demo, set SEHATII_SEED_DOCTOR_PASSWORD in"

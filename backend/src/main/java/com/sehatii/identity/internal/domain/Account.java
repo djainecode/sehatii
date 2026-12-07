@@ -108,6 +108,25 @@ public class Account {
     }
 
     /**
+     * The seed generator's fake patient (FR-SEED-02; slice 8's D4): active, the email verified, the password hashed
+     * from the configured one, so it logs in at once. No setup step, as for every patient, and no link.
+     */
+    public static Account seededPatient(String email, String phone, String firstName, String familyName,
+            String language, String passwordHash, Instant now) {
+        Account account = new Account();
+        account.role = Role.PATIENT;
+        account.email = email;
+        account.phone = phone;
+        account.firstName = firstName;
+        account.familyName = familyName;
+        account.passwordHash = passwordHash;
+        account.language = language;
+        account.status = AccountStatus.ACTIVE;
+        account.emailVerifiedAt = now;
+        return account;
+    }
+
+    /**
      * AC-01 (state diagrams 1.3): a registered patient, created when the registration's challenge is verified
      * (OT-02, EP-007). Active, with the password hash, names, phone, language and optional birth date the
      * registration waited with. The email is not verified yet (log 4.7: the account can log in and book before), and
