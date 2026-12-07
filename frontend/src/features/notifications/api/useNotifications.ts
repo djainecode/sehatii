@@ -1,9 +1,15 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../shared/api/client';
+import { useSession } from '../../../app/session';
+import type { components } from '../../../shared/api/schema';
+
+type UnreadCount = components['schemas']['UnreadCount'];
 
 export function useNotifications() {
+  const { account } = useSession();
   return useQuery({
     queryKey: ['notifications'],
+    enabled: !!account,
     queryFn: async () => {
       const { data, response } = await api.GET('/api/v1/me/notifications', {
         params: { query: { page: 1, size: 20 } },
@@ -16,14 +22,31 @@ export function useNotifications() {
 }
 
 export function useUnreadNotificationCount() {
+  const { account } = useSession();
   return useQuery({
     queryKey: ['notifications-unread-count'],
-    queryFn: async () => {
+    enabled: !!account,
+    queryFn: async (): Promise<UnreadCount> => {
       const { data, response } = await api.GET('/api/v1/me/notifications/unread-count', {});
-      if (!response.ok) return { count: 0 };
-      return data ?? { count: 0 };
+      if (!response.ok || !data) return { unread: 0 };
+      return data;
     },
     refetchInterval: 30_000,
+  });
+}
+
+export function useMarkNotificationRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      await api.POST('/api/v1/me/notifications/{id}/read', {
+        params: { path: { id } },
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+      qc.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+    },
   });
 }
 
