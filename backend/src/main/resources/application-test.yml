@@ -17,6 +17,9 @@ sehatii:
   first-admin:
     email: ${SEHATII_FIRST_ADMIN_EMAIL:admin@test.local}
     password: ${SEHATII_FIRST_ADMIN_PASSWORD:test-only-admin-password}
+  # IF-18's folder (slice 3, D1): a temporary folder, never backend/local/files, so a test run leaves nothing there.
+  files:
+    root: ${java.io.tmpdir}/sehatii-test-files
   # Job tests call the jobs themselves with the clock they set; nothing runs on a schedule in a test (guide 18).
   scheduling:
     enabled: false

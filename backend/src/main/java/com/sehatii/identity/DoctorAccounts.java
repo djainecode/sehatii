@@ -6,9 +6,22 @@ import java.util.function.LongPredicate;
  * IF-02 {@code DoctorAccounts} (module map 1.2; class diagrams 1.2, section 9): doctor accounts, which practitioner
  * asks identity for. The doctor seed builds the interface with one method, {@link #ensureSeededDoctor}, which isn't
  * among class diagrams 1.2's methods (a CN-9 line). Slice 3 adds IF-02's own methods ({@code checkFree},
- * {@code createDoctorAccount}, {@code renameDoctor}, {@code setupLink}).
+ * {@code createDoctorAccount}, {@code renameDoctor}, {@code setupLink}); its D1 adds {@link #checkFree}.
  */
 public interface DoctorAccounts {
+
+    /**
+     * IF-02 {@code checkFree} (SQ-06; FR-DOC-03; BR-02): whether no account has this email (compared without case)
+     * and none has this phone. EP-050 asks it before an application is stored, EP-052 when an application is read
+     * (S4-49), EP-054 again inside the approval (S4-50). Read-only; in the caller's transaction when there is one.
+     *
+     * @param phoneE164 the phone as {@link AccountPhones#normalize} gives it
+     */
+    Availability checkFree(String email, String phoneE164);
+
+    /** {@link #checkFree}'s answer. */
+    record Availability(boolean emailFree, boolean phoneFree) {
+    }
 
     /**
      * The doctor seed only (S9-21 A, S9-22 B): make sure the account of a seeded doctor exists, in the caller's

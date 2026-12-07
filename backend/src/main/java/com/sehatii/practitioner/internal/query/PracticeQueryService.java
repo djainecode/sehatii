@@ -63,6 +63,16 @@ class PracticeQueryService implements PracticeQuery {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<ApplicationFacts> application(long applicationId) {
+        return jdbc.query("select id, first_name, family_name, email, language, status, rejection_reason"
+                + " from practitioner.application where id = ?", (rs, n) -> new ApplicationFacts(rs.getLong("id"),
+                rs.getString("first_name"), rs.getString("family_name"), rs.getString("email"),
+                rs.getString("language"), rs.getString("status"), rs.getString("rejection_reason")), applicationId)
+                .stream().findFirst();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<DoctorFacts> doctor(long doctorId) {
         return jdbc.query("select " + DOCTOR_COLUMNS + " from practitioner.doctor_profile where id = ?",
                 (rs, n) -> doctorFacts(rs), doctorId).stream().findFirst();

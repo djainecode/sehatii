@@ -60,6 +60,11 @@ services:
       # here (it has no env_file). Empty when unset, and then the backend stops with a clear message while a seeded
       # doctor is still missing.
       SEHATII_SEED_DOCTOR_PASSWORD: ${SEHATII_SEED_DOCTOR_PASSWORD:-}
+      # IF-18's folder (slice 3, D1; deployment 1.1, "File volume"): the named volume below, so the application
+      # documents outlive the container.
+      SEHATII_FILES_ROOT: /app/files
+    volumes:
+      - sehatii-files:/app/files
     ports:
       # Loopback only (S7-18, guide section 21): the reverse proxy on the laptop reaches the backend, and nothing on
       # the network does, so the forwarded headers the demo profile trusts can only come from the laptop itself.
@@ -72,3 +77,4 @@ services:
 
 volumes:
   sehatii-pgdata:
+  sehatii-files:
