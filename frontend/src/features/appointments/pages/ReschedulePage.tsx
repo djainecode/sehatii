@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Anchor, Button, Card, Container, Grid, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { rescheduleSlotSource, useAppointment, useReschedule, type Kind } from '../api/appointments';
 import { AppointmentSummary } from '../components/AppointmentSummary';
@@ -24,6 +24,7 @@ export default function ReschedulePage({ kind }: { kind: Kind }) {
   const { id } = useParams();
   const n = Number(id);
   const navigate = useNavigate();
+  const state = useLocation().state as { t?: string } | null;
   const qc = useQueryClient();
   const wide = useIsWide();
   const q = useAppointment(kind, Number.isFinite(n) ? n : undefined);
@@ -37,6 +38,9 @@ export default function ReschedulePage({ kind }: { kind: Kind }) {
 
   if (!Number.isFinite(n) || (q.error instanceof ApiError && q.error.status === 404)) return <NotFoundPage />;
   if (q.isLoading) return <Container size="lg" py="lg"><Skeleton height={300} /></Container>;
+  if (kind === 'guest' && q.error instanceof ApiError && q.error.code === 'GUEST_SESSION_EXPIRED') {
+    return <Navigate to="/m" replace state={{ t: state?.t, intent: 'reschedule' }} />;
+  }
   if (q.isError || !q.data) return <Container size="sm" py="lg"><ErrorNotice error={q.error} onRetry={() => void q.refetch()} /></Container>;
   const a = q.data;
 
@@ -52,10 +56,17 @@ export default function ReschedulePage({ kind }: { kind: Kind }) {
       {
         onSuccess: (res) => {
           const to = kind === 'patient' ? `/appointments/${res.appointment.id}` : `/m/appointments/${res.appointment.id}`;
-          navigate(to, { replace: true, state: 'manageUrl' in res ? { newManageUrl: res.manageUrl } : null });
+          navigate(to, {
+            replace: true,
+            state: 'manageUrl' in res ? { t: res.manageUrl.split('#t=')[1], newManageUrl: res.manageUrl } : null,
+          });
         },
         onError: (e) => {
           const c = e instanceof ApiError ? e.code : undefined;
+          if (kind === 'guest' && c === 'GUEST_SESSION_EXPIRED') {
+            navigate('/m', { replace: true, state: { t: state?.t, intent: 'reschedule' } });
+            return;
+          }
           if (c === 'SLOT_TAKEN' || c === 'SLOT_NOT_AVAILABLE' || c === 'LEAD_TIME_NOT_MET') {
             setSlotError(errorMessage(t, e));
             setStart(null);
@@ -98,7 +109,7 @@ export default function ReschedulePage({ kind }: { kind: Kind }) {
               <Button component={Link} to={detail} variant="light">
                 {t('reschedule.back')}
               </Button>
-              <Button variant="outline" color="red" onClick={() => navigate(detail, { state: { openCancel: true, ...(kind === 'guest' ? { openCancel: true } : {}) } })}>
+              <Button variant="outline" color="red" onClick={() => navigate(detail, { state: { t: state?.t, openCancel: true } })}>
                 {t('reschedule.cancelInstead')}
               </Button>
             </Group>
@@ -114,7 +125,7 @@ export default function ReschedulePage({ kind }: { kind: Kind }) {
                   {t('cancelSheet.late', { n: a.cancellationWindowHours })}
                 </Alert>
               )}
-              <Anchor component="button" type="button" ta="start" onClick={() => navigate(detail, { state: { openCancel: true } })}>
+              <Anchor component="button" type="button" ta="start" onClick={() => navigate(detail, { state: { t: state?.t, openCancel: true } })}>
                 {t('reschedule.cancelInstead')}
               </Anchor>
             </Stack>

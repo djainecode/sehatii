@@ -165,7 +165,7 @@ export default function GuestManagePage() {
     );
   }
 
-  const newLink = state?.newManageUrl ? `sehatii.app/m#t=${state.newManageUrl.split('#t=')[1] ?? ''}` : null;
+  const newLink = state?.newManageUrl ?? null;
 
   return (
     <Container size="lg" py="lg">
@@ -207,6 +207,7 @@ export default function GuestManagePage() {
             <AppointmentDetail
               kind="guest"
               appointment={q.data}
+              rescheduleState={{ t: state?.t }}
               refetch={() => void q.refetch()}
               rescheduleTo={`/m/appointments/${n}/reschedule`}
               appointmentPath={(i) => `/m/appointments/${i}`}
