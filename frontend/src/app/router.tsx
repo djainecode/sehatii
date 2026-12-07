@@ -13,6 +13,7 @@ import { RegisterPage } from '../features/auth/pages/RegisterPage';
 import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage';
 import { SetPasswordPage } from '../features/auth/pages/SetPasswordPage';
 import { LinkResultPage } from '../features/auth/pages/LinkResultPage';
+import { ConfirmAttendancePage } from '../features/auth/pages/ConfirmAttendancePage';
 import { SimulatedSmsPage } from '../features/notifications/pages/SimulatedSmsPage';
 
 import { ProfilePage } from '../features/placeholders';
@@ -106,6 +107,7 @@ export const routes: RouteObject[] = [
       { path: '/setup', element: <SetPasswordPage /> },
       { path: '/reset-password', element: <SetPasswordPage /> },
       { path: '/verify-email', element: <LinkResultPage /> },
+      { path: '/confirm-attendance', element: <ConfirmAttendancePage /> },
       { path: '/practitioners/apply', element: page(<DoctorApplicationPage />) },
 
       // Patient only
