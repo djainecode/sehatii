@@ -58,7 +58,9 @@ export default function ReschedulePage({ kind }: { kind: Kind }) {
           const to = kind === 'patient' ? `/appointments/${res.appointment.id}` : `/m/appointments/${res.appointment.id}`;
           navigate(to, {
             replace: true,
-            state: 'manageUrl' in res && typeof res.manageUrl === 'string' ? { t: res.manageUrl.split('#t=')[1], newManageUrl: res.manageUrl } : null,
+            state: 'manageUrl' in res && typeof res.manageUrl === 'string'
+              ? { t: res.manageUrl.split('#t=')[1], newManageUrl: res.manageUrl }
+              : null,
           });
         },
         onError: (e) => {

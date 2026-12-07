@@ -27,9 +27,8 @@ const REAL_PATHS = [
   // Slice 4: profile (not the photo), setup status, policies (read only), offerings, services (not the notice dismissal) and types.
   '^/api/v1/practice/(profile|setup-status|policies|services|offerings|consultation-types)(\\?.*)?$',
   '^/api/v1/practice/(offerings|consultation-types)/[0-9]+(/(deactivate|reactivate))?(\\?.*)?$',
-  '^/api/v1/me/notifications(/unread-count|/read-all|/[0-9]+/read)?(\\?.*)?$',
-  '^/api/v1/links/(confirm-attendance|attendance/inspect)(\\?.*)?$',
-  '^/api/v1/(patient|guest)/appointments/[0-9]+/confirm-attendance(\\?.*)?$',
+  '^/api/v1/(patient|guest)/appointments/[0-9]+/(cancel|reschedule|reschedule-slots|reschedule-availability)(\\?.*)?$',
+  '^/api/v1/practice/appointments/[0-9]+/cancel(\\?.*)?$',
 ];
 
 const toReal: ProxyOptions = {
