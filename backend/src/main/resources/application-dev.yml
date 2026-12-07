@@ -21,6 +21,11 @@ sehatii:
   seed:
     enabled: true
     doctor-password: ${SEHATII_SEED_DOCTOR_PASSWORD:TestPass-2026}
+    # The seed generator (FR-SEED-02; slice 8's D4): about 60 fake doctors, 30 fake patients and a few weeks of
+    # appointments, on top of the four. Off in dev, so the evidence's checks see the four only; turn it on with
+    # SEHATII_SEED_GENERATOR_ENABLED=true. Its patients use the doctor password above.
+    generator:
+      enabled: ${SEHATII_SEED_GENERATOR_ENABLED:false}
   # Log 9.7: in dev the SMS panel is open to anyone, and each simulated SMS is also one log line with its text.
   dev-tools: "OPEN"
   sms:

@@ -34,6 +34,11 @@ sehatii:
   seed:
     enabled: true
     doctor-password: ${SEHATII_SEED_DOCTOR_PASSWORD:}
+    # The seed generator (FR-SEED-02; slice 8's D4): about 60 fake doctors, 30 fake patients and a few weeks of
+    # appointments, on top of the four, created at the first start and never changed after. Its patients use
+    # SEHATII_SEED_DOCTOR_PASSWORD too.
+    generator:
+      enabled: ${SEHATII_SEED_GENERATOR_ENABLED:true}
 
 logging:
   structured:
