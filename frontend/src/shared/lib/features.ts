@@ -16,4 +16,18 @@ export const FEATURES = {
   policyEditing: false,
   /** DOC-08: switching to phone-only mode (V1-D). */
   bookingModeSwitch: false,
+  /** DOC-08 as a page and its menu item: none until the doctor's policy editing returns (V1-D). */
+  policiesPage: false,
+  /** DOC-03: adding a phone or walk-in appointment for a patient (V1-D). */
+  manualAppointments: false,
+  /** ADM-01: the admin dashboard and its counters (V1-D); an admin lands on the applications queue. */
+  adminDashboard: false,
+  /** ADM-04: the doctors and users list (V1-D). */
+  adminUsers: false,
+  /** ADM-05: reference data with its CSV import, and the platform settings (V1-D). */
+  adminReferenceData: false,
+  /** The service-catalog editing (V1-D). */
+  adminServiceCatalog: false,
+  /** ADM-07: the audit log viewer (V1-D). */
+  adminAuditLog: false,
 } as const;
