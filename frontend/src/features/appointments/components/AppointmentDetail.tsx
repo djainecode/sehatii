@@ -20,6 +20,7 @@ type Props = {
   /** Re-reads the appointment from the server. */
   refetch: () => void;
   rescheduleTo: string;
+  rescheduleState?: unknown;
   /** Where a link to another appointment of the same person leads. */
   appointmentPath: (id: number) => string;
   /** Opens the cancel sheet right after the gate (reminder link: intent=cancel). */
@@ -29,7 +30,7 @@ type Props = {
 };
 
 /** The body of PAT-03 and of GST-02 once the gate is passed: details, status, actions. */
-export function AppointmentDetail({ kind, appointment: a, refetch, rescheduleTo, appointmentPath, openCancelOnMount, onGuestSessionExpired }: Props) {
+export function AppointmentDetail({ kind, appointment: a, refetch, rescheduleTo, rescheduleState, appointmentPath, openCancelOnMount, onGuestSessionExpired }: Props) {
   const { t, i18n } = useTranslation('appointments');
   const [sheet, setSheet] = useState(!!openCancelOnMount && a.allowedActions.cancel);
   const [notice, setNotice] = useState<string | null>(null);
@@ -83,13 +84,16 @@ export function AppointmentDetail({ kind, appointment: a, refetch, rescheduleTo,
         <Stack gap={4}>
           <Text>{t('detail.youCancelled')}</Text>
           {a.cancellation?.reasonKind === 'RESCHEDULED' && moved && (
-            <Text>
-              {t('detail.youMoved', { when: '' })}
-              <Ltr>{movedWhen}</Ltr>{' '}
-              <Anchor component={Link} to={appointmentPath(moved.id)}>
-                {t('detail.openNew')}
-              </Anchor>
-            </Text>
+            <>
+              <Text>
+                {t('detail.youMoved', { when: '' })}
+                <Ltr>{movedWhen}</Ltr>{' '}
+                <Anchor component={Link} to={appointmentPath(moved.id)}>
+                  {t('detail.openNew')}
+                </Anchor>
+              </Text>
+              {kind === 'guest' && <Text size="sm" c="dimmed">{t('detail.useNewLink')}</Text>}
+            </>
           )}
         </Stack>
       );
@@ -146,7 +150,7 @@ export function AppointmentDetail({ kind, appointment: a, refetch, rescheduleTo,
               </Button>
             )}
             {a.allowedActions.reschedule && (
-              <Button component={Link} to={rescheduleTo} variant="default" style={{ minHeight: 'var(--touch-target)' }}>
+              <Button component={Link} to={rescheduleTo} state={rescheduleState} variant="default" style={{ minHeight: 'var(--touch-target)' }}>
                 {t('actions.reschedule')}
               </Button>
             )}
