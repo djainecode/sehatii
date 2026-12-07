@@ -32,6 +32,13 @@ spring:
   mail:
     host: ${SPRING_MAIL_HOST:localhost}
     port: ${SPRING_MAIL_PORT:1025}
+  servlet:
+    multipart:
+      # EP-050's one file (S4-44; FR-FIL-02): at most 5 MB, which the service checks and answers with FILE_TOO_LARGE
+      # and maxBytes. Spring's limits sit above it, so a file a little over 5 MB still reaches that check; a request
+      # past them gets the same field error from the global handler (slice 3 guide 0.1, section 1).
+      max-file-size: 6MB
+      max-request-size: 7MB
   task:
     scheduling:
       # S5-41: a pool of 3, so a daily cleanup doesn't hold up the dispatcher (guide section 18).
@@ -120,6 +127,11 @@ sehatii:
     # the doctor's agenda. A guest's link is the manage link, /m#t=<token> (CV-15).
     appointment-path: /appointments/{id}
     agenda-path: /doctor/agenda
+  files:
+    # IF-18's folder on local disk (slice 3, D1; log 15.7; deployment 1.1). Relative paths start from where the
+    # backend runs: backend/local/files from mvnw (git ignores local/). The demo's Compose file sets
+    # SEHATII_FILES_ROOT to its named volume; the tests use a temporary folder (application-test.yml).
+    root: ${SEHATII_FILES_ROOT:local/files}
   scheduling:
     # The scheduler foundation (S5-41); false in the test profile, where job tests call the jobs themselves.
     enabled: true

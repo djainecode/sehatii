@@ -36,6 +36,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /**
  * The global error handling of NFR-ERR-01 (CV-09; S-6; T-9005): every exception that leaves a controller becomes a
@@ -65,6 +66,9 @@ class ApiExceptionHandler {
             "FutureOrPresent", "Digits");
 
     private final ProblemWriter problems;
+
+    /** FR-FIL-02: an uploaded document's limit, 5 MB (V004's {@code file_record_size_ck}). */
+    static final int MAX_DOCUMENT_BYTES = 5_242_880;
 
     ApiExceptionHandler(ProblemWriter problems) {
         this.problems = problems;
@@ -167,6 +171,18 @@ class ApiExceptionHandler {
         return problems.entity(problems.problem(request, ErrorCode.VALIDATION_FAILED, 400,
                 "parameter " + field + " has the wrong type",
                 List.of(new Problem.FieldProblem(field, ErrorCode.INVALID_FORMAT.name(), Map.of())), Map.of()));
+    }
+
+    /**
+     * A multipart request past Spring's limits (application.yml, {@code spring.servlet.multipart}; slice 3, D1): the
+     * one file a form sends is too large, so 400 VALIDATION_FAILED with the field error EP-050's own check gives
+     * (FILE_TOO_LARGE on {@code document}, {@code maxBytes} 5 MB; FR-FIL-02).
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<Problem> tooLarge(MaxUploadSizeExceededException e, HttpServletRequest request) {
+        return problems.entity(problems.problem(request, ErrorCode.VALIDATION_FAILED, 400, "the upload is too large",
+                List.of(new Problem.FieldProblem("document", ErrorCode.FILE_TOO_LARGE.name(),
+                        Map.of("maxBytes", MAX_DOCUMENT_BYTES))), Map.of()));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

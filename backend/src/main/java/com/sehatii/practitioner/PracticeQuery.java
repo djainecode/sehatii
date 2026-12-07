@@ -14,13 +14,25 @@ import java.util.Optional;
  * offerings with their effective values, its windows placed on dates with the days off removed, and its consultation
  * types. Slice 6's D2 adds the search reads, {@link #listedDoctorIds} and {@link #doctorCards}, with the card facts
  * (names and the account's status through IF-01, the location line, the lowest published price); D4 adds
- * {@link #practiceFacts}, for IF-09; slice 3 adds {@code application}.
+ * {@link #practiceFacts}, for IF-09; slice 3 adds {@link #application}.
  *
  * <p>{@link #doctor} and {@link #offering} return an {@code Optional}, where class diagrams 1.2 write the bare type:
  * the booking engine must tell a missing id from a present one (a CN-9 line). Every read is at the moment of the
  * call, in the caller's transaction if there is one, so the booking engine reads them after its lock (rule L-1).
  */
 public interface PracticeQuery {
+
+    /**
+     * An application's facts, for EV-07's and EV-08's messages (NT-10, NT-13; module map 1.2, finding 6): the
+     * applicant's names, email and language, the status and the rejection reason. Empty if there's no such
+     * application. An {@code Optional} where class diagrams 1.2 write the bare type, as {@link #doctor} does.
+     */
+    Optional<ApplicationFacts> application(long applicationId);
+
+    /** {@link #application}'s answer. {@code language} is {@code ar}, {@code fr} or {@code en} (V013; null on older rows). */
+    record ApplicationFacts(long applicationId, String firstName, String familyName, String email, String language,
+            String status, String rejectionReason) {
+    }
 
     /** The doctor's facts, by profile id; empty if there's no such profile. */
     Optional<DoctorFacts> doctor(long doctorId);
