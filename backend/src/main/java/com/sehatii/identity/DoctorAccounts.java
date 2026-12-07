@@ -1,12 +1,16 @@
 package com.sehatii.identity;
 
+import java.time.Instant;
+import java.util.Collection;
+import java.util.Map;
 import java.util.function.LongPredicate;
 
 /**
  * IF-02 {@code DoctorAccounts} (module map 1.2; class diagrams 1.2, section 9): doctor accounts, which practitioner
  * asks identity for. The doctor seed builds the interface with one method, {@link #ensureSeededDoctor}, which isn't
  * among class diagrams 1.2's methods (a CN-9 line). Slice 3 adds IF-02's own methods ({@code checkFree},
- * {@code createDoctorAccount}, {@code renameDoctor}, {@code setupLink}); its D1 adds {@link #checkFree}.
+ * {@code createDoctorAccount}, {@code renameDoctor}, {@code setupLink}); its D1 adds {@link #checkFree}, its D2
+ * {@link #setupLinks}, class diagrams 1.2's {@code setupLink} for several accounts at once (a CN-9 line).
  */
 public interface DoctorAccounts {
 
@@ -21,6 +25,18 @@ public interface DoctorAccounts {
 
     /** {@link #checkFree}'s answer. */
     record Availability(boolean emailFree, boolean phoneFree) {
+    }
+
+    /**
+     * IF-02 {@code setupLink} for several accounts (ADM-02's {@code setupLinkSentAt} and {@code setupLinkExpiresAt},
+     * ADM-03's {@code setup}; EP-051, EP-052): for each account that exists, whether its setup is still pending
+     * (a doctor or admin who hasn't set a password through the setup link yet), and, while it is, when the live
+     * ACCOUNT_SETUP link was issued and when it expires (both null when there is no live link). Read-only.
+     */
+    Map<Long, SetupLinkView> setupLinks(Collection<Long> accountIds);
+
+    /** {@link #setupLinks}'s answer for one account (contract 1.1, {@code SetupLinkStatus}). */
+    record SetupLinkView(boolean pending, Instant sentAt, Instant expiresAt) {
     }
 
     /**
