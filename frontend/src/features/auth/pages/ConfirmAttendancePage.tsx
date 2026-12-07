@@ -9,7 +9,7 @@ import { formatDate, formatTime } from '../../../shared/lib/format';
 import type { components } from '../../../shared/api/schema';
 import classes from './AuthPage.module.css';
 
-type AttendanceConfirmed = components['schemas']['AttendanceConfirmation'];
+type AttendanceConfirmed = components['schemas']['AttendanceResult'];
 type Status = 'loading' | 'confirmed' | 'invalid';
 
 export function ConfirmAttendancePage() {
