@@ -5,6 +5,7 @@ import com.sehatii.identity.AccountLinks;
 import com.sehatii.identity.AccountView;
 import com.sehatii.notification.internal.mail.EmailSender;
 import com.sehatii.notification.internal.render.Templates;
+import com.sehatii.practitioner.PracticeQuery;
 import com.sehatii.shared.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,9 +22,9 @@ import org.springframework.stereotype.Component;
  * <ol>
  *   <li><b>Claim</b>: the row gets a 2-minute lease, or the attempt stops because someone else has it or it's
  *       done.</li>
- *   <li><b>Render</b>: the address read now (IF-01 for an ACCOUNT recipient, IF-03 for a PROFILE recipient), the
- *       link's token minted now (IF-06 for an account link, IF-11 for an appointment link; S5-02 B), the text in the
- *       row's language ({@link Templates}).</li>
+ *   <li><b>Render</b>: the address read now (IF-01 for an ACCOUNT recipient, IF-03 for a PROFILE recipient, IF-07 for
+ *       an APPLICANT recipient), the link's token minted now (IF-06 for an account link, IF-11 for an appointment
+ *       link; S5-02 B), the text in the row's language ({@link Templates}).</li>
  *   <li><b>Send</b> through the mail sender. SMS rows aren't written while cut-list item 7 holds (S9-32 B), and their
  *       texts come with the SMS depth: an SMS row would be a render error.</li>
  *   <li><b>Record</b>: SENT (DV-02); or one more attempt and the next one 1, 5 or 30 minutes after the first, second
@@ -50,18 +51,20 @@ public class DeliveryAttempts {
     private final AccountDirectory directory;
     private final AccountLinks links;
     private final AppointmentMessages appointmentMessages;
+    private final PracticeQuery practice;
     private final Templates templates;
     private final EmailSender email;
     private final Clock clock;
     private final String linksBaseUrl;
 
     DeliveryAttempts(DeliveryStore deliveries, AccountDirectory directory, AccountLinks links,
-            AppointmentMessages appointmentMessages, Templates templates, EmailSender email, Clock clock,
-            @Value("${sehatii.links.base-url}") String linksBaseUrl) {
+            AppointmentMessages appointmentMessages, PracticeQuery practice, Templates templates, EmailSender email,
+            Clock clock, @Value("${sehatii.links.base-url}") String linksBaseUrl) {
         this.deliveries = deliveries;
         this.directory = directory;
         this.links = links;
         this.appointmentMessages = appointmentMessages;
+        this.practice = practice;
         this.templates = templates;
         this.email = email;
         this.clock = clock;
@@ -111,6 +114,15 @@ public class DeliveryAttempts {
                     ? AccountEmails.verificationUrl(linksBaseUrl, token) : AccountEmails.setupUrl(linksBaseUrl, token);
             message = accountEmail(row.templateKey(), row.language(), account.firstName(), url);
             to = account.email();
+        } else if (ApplicationRejectedNotice.TEMPLATE.equals(row.templateKey())) {
+            if (!"APPLICANT".equals(row.recipientKind())) {
+                throw new RenderException("no template for " + row.templateKey() + " to " + row.recipientKind());
+            }
+            PracticeQuery.ApplicationFacts a = practice.application(row.recipientId())
+                    .filter(f -> "REJECTED".equals(f.status()) && f.rejectionReason() != null)
+                    .orElseThrow(() -> new RenderException("the application is gone or isn't rejected"));
+            message = applicantEmail(row.templateKey(), row.language(), a.firstName(), a.rejectionReason());
+            to = a.email();
         } else if (AppointmentMessages.handles(row.templateKey())) {
             AppointmentMessages.Prepared prepared = appointmentMessages.email(row);
             message = prepared.email();
@@ -119,6 +131,11 @@ public class DeliveryAttempts {
             throw new RenderException("no template for " + row.templateKey() + " to " + row.recipientKind());
         }
         email.send(to, message.subject(), message.text(), message.html());
+    }
+
+    /** NT-13, from the bundles (S5-38 A): the greeting by first name, then the reason as the admin wrote it. */
+    private Templates.Email applicantEmail(String templateKey, String language, String firstName, String reason) {
+        return accountEmail(templateKey, language, firstName, reason);
     }
 
     /** NT-14 or NT-11, from the bundles (S5-38 A), with the greeting by first name when there is one. */

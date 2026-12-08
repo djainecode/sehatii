@@ -7,10 +7,12 @@ import com.sehatii.directory.PlatformSettings;
 import com.sehatii.identity.AccountDirectory;
 import com.sehatii.identity.AccountView;
 import com.sehatii.identity.DoctorAccounts;
+import com.sehatii.practitioner.ApplicationRejected;
 import com.sehatii.practitioner.DoctorApproved;
 import com.sehatii.shared.Clock;
 import com.sehatii.shared.CodedException;
 import com.sehatii.shared.ErrorCode;
+import com.sehatii.shared.InvalidFieldsException;
 import com.sehatii.shared.NotFoundException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -25,7 +27,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The admin's decisions on an application (slice 3; ADM-03; SQ-06). D3 builds approval, EP-054 {@link #approve}.
+ * The admin's decisions on an application (slice 3; ADM-03; SQ-06). D3 builds approval, EP-054 {@link #approve}; D4
+ * rejection, EP-055 {@link #reject}.
  *
  * <p>Approval is one transaction across practitioner and identity (S4-50, module map 6), and a refusal changes
  * nothing. Under the application's row lock:
@@ -46,6 +49,14 @@ import org.springframework.transaction.annotation.Transactional;
  * meets {@code account_email_uq}, {@code account_phone_uq} or {@code doctor_profile_licence_uq}, which answer the same
  * 409 codes. Approvals take one transaction-scoped advisory lock while they choose the slug, so two doctors with the
  * same name never pick the same number.
+ *
+ * <p>Rejection (AA-03) checks the reason first: required, 1 to {@value #MAX_REASON} characters after trimming
+ * (VALIDATION_FAILED with REQUIRED or TOO_LONG on {@code reason}). Then, under the application's row lock, 404 for an
+ * unknown application and APPLICATION_NOT_PENDING unless it is SUBMITTED; then the application REJECTED with its
+ * decision and its reason, the audit entry APPLICATION_REJECTED (without the reason, which may name the applicant),
+ * and EV-08 {@link ApplicationRejected}, after which notification sends NT-13 with the reason. Nothing else changes:
+ * no account, no profile, and the applicant may apply again (FR-DOC-02), since EP-050's checks count only SUBMITTED
+ * applications. The document stays until JB-04's retention, which isn't in this version.
  */
 @Service
 public class ApplicationDecisionService {
@@ -55,6 +66,9 @@ public class ApplicationDecisionService {
      * 2 the OTP's, 3 search's), one key, taken by approvals only.
      */
     static final int SLUG_LOCK_CLASS = 4;
+
+    /** ReasonRequest's limit (contract 1.1): the reason after trimming. */
+    static final int MAX_REASON = 500;
 
     /** One locked application, as approval needs it. */
     private record Pending(long id, String firstName, String familyName, String email, String phone,
@@ -84,17 +98,7 @@ public class ApplicationDecisionService {
     @Transactional
     @PreAuthorize("hasAuthority('APPLICATION_REVIEW')")
     public long approve(long applicationId, long adminAccountId, String ip) {
-        Pending a = jdbc.query("select id, first_name, family_name, email, phone, specialty_code, licence_number,"
-                + " licence_key, status, language from practitioner.application where id = ? for update",
-                (rs, n) -> new Pending(rs.getLong("id"), rs.getString("first_name"), rs.getString("family_name"),
-                        rs.getString("email"), rs.getString("phone"), rs.getString("specialty_code"),
-                        rs.getString("licence_number"), rs.getString("licence_key"), rs.getString("status"),
-                        rs.getString("language")), applicationId).stream().findFirst()
-                .orElseThrow(() -> new NotFoundException("no such application"));
-        if (!"SUBMITTED".equals(a.status())) {
-            throw CodedException.of(ErrorCode.APPLICATION_NOT_PENDING, "Application " + a.id() + " is " + a.status(),
-                    Map.of("status", a.status()));
-        }
+        Pending a = locked(applicationId);
         DoctorAccounts.Availability free = doctorAccounts.checkFree(a.email(), a.phone());
         if (!free.emailFree()) {
             throw CodedException.of(ErrorCode.EMAIL_TAKEN, "Email belongs to an account");
@@ -143,5 +147,50 @@ public class ApplicationDecisionService {
                         + doctorId + " (" + slug + "), account " + accountId, ip);
         events.publishEvent(new DoctorApproved(doctorId, accountId));
         return doctorId;
+    }
+
+    /**
+     * EP-055: rejects the application with the reason (AA-03), emailed to the applicant by NT-13 after the commit.
+     */
+    @Transactional
+    @PreAuthorize("hasAuthority('APPLICATION_REVIEW')")
+    public void reject(long applicationId, String reason, long adminAccountId, String ip) {
+        String trimmed = reason == null ? "" : reason.strip();
+        if (trimmed.isEmpty()) {
+            throw new InvalidFieldsException(List.of(InvalidFieldsException.field("reason", ErrorCode.REQUIRED)));
+        }
+        if (trimmed.length() > MAX_REASON) {
+            throw new InvalidFieldsException(List.of(InvalidFieldsException.field("reason", ErrorCode.TOO_LONG,
+                    Map.of("max", MAX_REASON, "unit", "CHARACTERS"))));
+        }
+        Pending a = locked(applicationId);
+        OffsetDateTime at = OffsetDateTime.ofInstant(clock.now(), ZoneOffset.UTC);
+        jdbc.update("update practitioner.application set status = 'REJECTED', decided_at = ?,"
+                + " decided_by_account_id = ?, rejection_reason = ?, updated_at = ?, version = version + 1"
+                + " where id = ?", at, adminAccountId, trimmed, at, a.id());
+        String adminEmail = directory.accounts(List.of(adminAccountId)).stream().findFirst()
+                .map(AccountView::email).orElse(null);
+        audit.record(Actor.account(adminAccountId, adminEmail, "ADMIN"), AuditCodes.APPLICATION_REJECTED,
+                AuditCodes.APPLICATION, String.valueOf(a.id()), "Application " + a.id() + " rejected", ip);
+        events.publishEvent(new ApplicationRejected(a.id()));
+    }
+
+    /**
+     * The application under its row lock, for a decision: 404 if there's none, APPLICATION_NOT_PENDING (409, with
+     * {@code params.status}) unless it is SUBMITTED (AA-02's and AA-03's guard).
+     */
+    private Pending locked(long applicationId) {
+        Pending a = jdbc.query("select id, first_name, family_name, email, phone, specialty_code, licence_number,"
+                + " licence_key, status, language from practitioner.application where id = ? for update",
+                (rs, n) -> new Pending(rs.getLong("id"), rs.getString("first_name"), rs.getString("family_name"),
+                        rs.getString("email"), rs.getString("phone"), rs.getString("specialty_code"),
+                        rs.getString("licence_number"), rs.getString("licence_key"), rs.getString("status"),
+                        rs.getString("language")), applicationId).stream().findFirst()
+                .orElseThrow(() -> new NotFoundException("no such application"));
+        if (!"SUBMITTED".equals(a.status())) {
+            throw CodedException.of(ErrorCode.APPLICATION_NOT_PENDING, "Application " + a.id() + " is " + a.status(),
+                    Map.of("status", a.status()));
+        }
+        return a;
     }
 }
