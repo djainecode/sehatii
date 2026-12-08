@@ -181,8 +181,8 @@ class ApplicationApprovalApiTests extends WebTestBase {
         Map<String, Object> link = jdbc.queryForMap("select issued_at, expires_at, used_at from identity.account_link"
                 + " where account_id = ? and kind = 'ACCOUNT_SETUP'", accountId);
         assertThat(link.get("used_at")).isNull();
-        assertThat(Duration.between(((OffsetDateTime) link.get("issued_at")).toInstant(),
-                ((OffsetDateTime) link.get("expires_at")).toInstant())).isEqualTo(Duration.ofDays(7));
+        assertThat(Duration.between(((java.sql.Timestamp) link.get("issued_at")).toInstant(),
+                ((java.sql.Timestamp) link.get("expires_at")).toInstant())).isEqualTo(Duration.ofDays(7));
 
         // AA-02 (T-1102): the decision, its admin and its account
         Map<String, Object> decided = application(app.id());
