@@ -20,8 +20,9 @@ import java.util.Locale;
  * V1-D in the generated mix (CN-7).
  *
  * <p>Fake data only. Licences are {@code GEN-LIC-01} to {@code GEN-LIC-60}, emails {@code doctor01@generated.local}
- * and so on, phones {@code +213555000301} to {@code +213555000360}: none can meet the four test doctors' (SEED-LIC,
- * test.local, +2135550002xx) or the test patients' (+2135550001xx). Map points are the wilaya centres of V009, moved
+ * and so on, phones {@code +213555000601} to {@code +213555000660}: none can meet the four test doctors' (SEED-LIC,
+ * test.local, +2135550002xx), the generated patients' (+2135550007xx) or any range of the manual scripts' test data
+ * (+2135550001xx to +2135550005xx, +2136610002xx, +2136610003xx). Map points are the wilaya centres of V009, moved
  * by a few hundredths of a degree so the pins don't sit on one another. Days are ISO (S5-16): Sunday to Thursday is
  * 7, 1, 2, 3, 4; Saturday to Wednesday is 6, 7, 1, 2, 3. One doctor's windows never overlap (one timeline, DL-03).
  */
@@ -184,7 +185,7 @@ final class GeneratorData {
             languages.add("es");
         }
 
-        Doctor doctor = new Doctor("G" + nn, first, family, "doctor" + nn + "@generated.local", "+2135550003" + nn,
+        Doctor doctor = new Doctor("G" + nn, first, family, "doctor" + nn + "@generated.local", "+2135550006" + nn,
                 (first + "-" + family + "-" + nn).toLowerCase(Locale.ROOT), "GEN-LIC-" + nn, specialty.code(),
                 wilaya.code(), false, List.copyOf(specialty.services().subList(0, serviceCount)),
                 List.copyOf(offerings), List.copyOf(types));
