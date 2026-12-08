@@ -7,6 +7,7 @@ import { useCreateWindows, useDeactivateWindow, useMoveWindow, useUpdateWindow, 
 import type { Offering } from '../../doctor-profile/api/offerings';
 import { ApiError } from '../../../shared/api/errors';
 import { BlockedNotice } from '../../../shared/ui/BlockedNotice';
+import { FEATURES } from '../../../shared/lib/features';
 import { ConfirmSheet } from '../../../shared/ui/ConfirmSheet';
 import { DirIcon } from '../../../shared/ui/DirIcon';
 import { ErrorNotice } from '../../../shared/ui/ErrorNotice';
@@ -170,7 +171,7 @@ export function WindowEditor({ target, offering, offerings, onDone, onClose, onS
         <TimeInput label={t('editor.end')} value={end} onChange={(e) => setEnd(e.currentTarget.value)} step={300} disabled={moving} dir="ltr" required />
       </SimpleGrid>
 
-      {editing && (
+      {editing && FEATURES.windowMove && (
         <Select
           label={t('editor.offering')}
           description={t('editor.moveHelp')}

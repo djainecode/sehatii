@@ -200,5 +200,10 @@
     "phone": "الهاتف",
     "message": "الرسالة",
     "sentAt": "أُرسل في"
+  },
+  "attendance": {
+    "confirmedTitle": "تم تأكيد الحضور",
+    "confirmedDetail": "موعدك مع الدكتور {{doctor}} يوم {{date}} على الساعة {{time}}",
+    "openAppointment": "فتح الموعد"
   }
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Container, Paper, Title, Text, PasswordInput, Button, Stack, Alert,
@@ -7,14 +7,15 @@ import {
 import { useForm } from '@mantine/form';
 import { IconCheck } from '@tabler/icons-react';
 import { api } from '../../../shared/api/client';
+import { useFragmentToken } from '../../../shared/links/useFragmentToken';
 import { FormErrorFieldSet } from '../../../shared/ui/FormErrorFieldSet/FormErrorFieldSet';
 import type { ApiError } from '../../../shared/ui/FormErrorFieldSet/FormErrorFieldSet';
 import classes from './AuthPage.module.css';
 
 export function SetPasswordPage() {
   const { t } = useTranslation('auth');
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get('token') ?? '';
+  const location = useLocation();
+  const token = useFragmentToken(location.pathname) ?? '';
   const navigate = useNavigate();
   const [apiError, setApiError] = useState<ApiError | null>(null);
   const [success, setSuccess] = useState(false);

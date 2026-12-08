@@ -196,5 +196,10 @@
     "phone": "Téléphone",
     "message": "Message",
     "sentAt": "Envoyé le"
+  },
+  "attendance": {
+    "confirmedTitle": "Présence confirmée",
+    "confirmedDetail": "Votre rendez-vous avec le Dr {{doctor}} le {{date}} à {{time}}",
+    "openAppointment": "Ouvrir le rendez-vous"
   }
 }
