@@ -33,6 +33,8 @@ const MUST_BE_REAL = [
   '/api/v1/admin/applications?status=SUBMITTED&page=1&size=20',
   '/api/v1/admin/applications/12',
   '/api/v1/admin/applications/12/documents/3',
+  '/api/v1/admin/applications/12/approve',
+  '/api/v1/admin/applications/12/reject',
   '/api/v1/practice/windows',
   '/api/v1/practice/windows/4',
   '/api/v1/practice/windows/4/deactivate',
