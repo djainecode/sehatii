@@ -1,7 +1,9 @@
 package com.sehatii.practitioner.internal.web;
 
 import com.sehatii.identity.DoctorAccounts;
+import com.sehatii.practitioner.internal.onboarding.ApplicationDecisionService;
 import com.sehatii.practitioner.internal.onboarding.ApplicationReviewService;
+import com.sehatii.shared.Caller;
 import com.sehatii.shared.RequestLanguage;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -19,15 +21,16 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Slice 3, D2: the admin's reading of the applications (ADM-02, ADM-03; contract 1.1): EP-051
+ * Slice 3, D2 and D3: the admin's reading of the applications and approval (ADM-02, ADM-03; contract 1.1): EP-051
  * {@code GET /api/v1/admin/applications}, EP-052 {@code GET /api/v1/admin/applications/{applicationId}} and EP-053
- * {@code GET /api/v1/admin/applications/{applicationId}/documents/{documentId}}. {@code /admin/**} is ADMIN only (the
- * security filter: 401 without a session, 403 FORBIDDEN for another role, T-5007); {@link ApplicationReviewService}
- * checks APPLICATION_REVIEW.
+ * {@code GET /api/v1/admin/applications/{applicationId}/documents/{documentId}} and EP-054
+ * {@code POST /api/v1/admin/applications/{applicationId}/approve}. {@code /admin/**} is ADMIN only (the security
+ * filter: 401 without a session, 403 FORBIDDEN for another role, T-5007); the services check APPLICATION_REVIEW.
  */
 @RestController
 class AdminApplicationController {
@@ -66,9 +69,11 @@ class AdminApplicationController {
     }
 
     private final ApplicationReviewService review;
+    private final ApplicationDecisionService decisions;
 
-    AdminApplicationController(ApplicationReviewService review) {
+    AdminApplicationController(ApplicationReviewService review, ApplicationDecisionService decisions) {
         this.review = review;
+        this.decisions = decisions;
     }
 
     /** EP-051: a page of the queue, in the view's order. */
@@ -90,7 +95,21 @@ class AdminApplicationController {
     @GetMapping("/api/v1/admin/applications/{applicationId}")
     ApplicationDetail getApplication(@PathVariable("applicationId") @Min(1) Long applicationId,
             HttpServletRequest request) {
-        ApplicationReviewService.Detail d = review.detail(applicationId, language(request));
+        return detailOf(review.detail(applicationId, language(request)));
+    }
+
+    /**
+     * EP-054: approves the application in one transaction (SQ-06; S4-50), then answers it as EP-052 reads it after
+     * the commit, with its setup pending.
+     */
+    @PostMapping("/api/v1/admin/applications/{applicationId}/approve")
+    ApplicationDetail approveApplication(@PathVariable("applicationId") @Min(1) Long applicationId,
+            HttpServletRequest request) {
+        decisions.approve(applicationId, Caller.require().accountId(), request.getRemoteAddr());
+        return detailOf(review.detail(applicationId, language(request)));
+    }
+
+    private static ApplicationDetail detailOf(ApplicationReviewService.Detail d) {
         DoctorAccounts.SetupLinkView s = d.setup();
         return new ApplicationDetail(d.id(), d.firstName(), d.familyName(), d.email(), d.phone(),
                 new CodeLabel(d.specialty().code(), d.specialty().label()), d.licenceNumber(),

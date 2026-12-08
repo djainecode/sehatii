@@ -108,6 +108,23 @@ public class Account {
     }
 
     /**
+     * AC-02 (state diagrams 1.3; slice 3, D3): the account of an approved doctor. Active, with no password, its setup
+     * pending and its email not yet verified: the setup link does both (AC-04).
+     */
+    public static Account approvedDoctor(String email, String phone, String firstName, String familyName,
+            String language) {
+        Account account = new Account();
+        account.role = Role.DOCTOR;
+        account.email = email;
+        account.phone = phone;
+        account.firstName = firstName;
+        account.familyName = familyName;
+        account.language = language;
+        account.status = AccountStatus.ACTIVE;
+        return account;
+    }
+
+    /**
      * The seed generator's fake patient (FR-SEED-02; slice 8's D4): active, the email verified, the password hashed
      * from the configured one, so it logs in at once. No setup step, as for every patient, and no link.
      */

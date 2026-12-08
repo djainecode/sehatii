@@ -94,7 +94,8 @@ public class DeliveryAttempts {
         }
         String to;
         Templates.Email message;
-        if (AccountEmails.EMAIL_VERIFICATION.equals(row.templateKey())) {
+        if (AccountEmails.EMAIL_VERIFICATION.equals(row.templateKey())
+                || AccountEmails.ACCOUNT_SETUP_DOCTOR.equals(row.templateKey())) {
             if (!"ACCOUNT".equals(row.recipientKind()) || row.linkId() == null) {
                 throw new RenderException("no template for " + row.templateKey() + " to " + row.recipientKind());
             }
@@ -106,8 +107,9 @@ public class DeliveryAttempts {
             } catch (IllegalStateException e) {
                 throw new RenderException("the link isn't live (used, invalidated, expired or gone)");
             }
-            message = emailVerification(row.language(), account.firstName(),
-                    AccountEmails.verificationUrl(linksBaseUrl, token));
+            String url = AccountEmails.EMAIL_VERIFICATION.equals(row.templateKey())
+                    ? AccountEmails.verificationUrl(linksBaseUrl, token) : AccountEmails.setupUrl(linksBaseUrl, token);
+            message = accountEmail(row.templateKey(), row.language(), account.firstName(), url);
             to = account.email();
         } else if (AppointmentMessages.handles(row.templateKey())) {
             AppointmentMessages.Prepared prepared = appointmentMessages.email(row);
@@ -119,13 +121,13 @@ public class DeliveryAttempts {
         email.send(to, message.subject(), message.text(), message.html());
     }
 
-    /** NT-14, from the bundles (S5-38 A), with the greeting by first name when there is one. */
-    private Templates.Email emailVerification(String language, String firstName, String url) {
+    /** NT-14 or NT-11, from the bundles (S5-38 A), with the greeting by first name when there is one. */
+    private Templates.Email accountEmail(String templateKey, String language, String firstName, String url) {
         String lang = Templates.language(language);
         String greeting = firstName == null || firstName.isBlank() ? templates.text("greeting.plain", lang)
                 : templates.text("greeting.named", lang, firstName.strip());
         try {
-            return templates.email(AccountEmails.EMAIL_VERIFICATION, lang, greeting, url);
+            return templates.email(templateKey, lang, greeting, url);
         } catch (Templates.MissingTextException e) {
             throw new RenderException(e.getMessage());
         }
