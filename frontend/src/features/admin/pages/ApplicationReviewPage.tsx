@@ -29,6 +29,7 @@ import {
 } from '../api/applications';
 import { ApplicationStatusBadge, SetupBadge } from '../components/ApplicationStatusBadge';
 import { ApiError } from '../../../shared/api/errors';
+import { FEATURES } from '../../../shared/lib/features';
 import { ConfirmSheet } from '../../../shared/ui/ConfirmSheet';
 import { DirIcon } from '../../../shared/ui/DirIcon';
 import { ErrorNotice } from '../../../shared/ui/ErrorNotice';
@@ -265,7 +266,7 @@ export default function ApplicationReviewPage() {
             </Text>
           )}
           {resend.error ? <ErrorNotice error={resend.error} /> : null}
-          {app.accountId !== null && (
+          {FEATURES.setupLinkResend && app.accountId !== null && (
             <Button
               variant="light"
               loading={resend.isPending}
@@ -275,9 +276,11 @@ export default function ApplicationReviewPage() {
               {t('review.resend')}
             </Button>
           )}
-          <Text size="xs" c="dimmed">
-            {t('review.resendHelp')}
-          </Text>
+          {FEATURES.setupLinkResend && (
+            <Text size="xs" c="dimmed">
+              {t('review.resendHelp')}
+            </Text>
+          )}
         </Stack>
       </Card>
     ) : null;
@@ -292,9 +295,11 @@ export default function ApplicationReviewPage() {
       {approve.error && !approveRefusal && !notPending ? <ErrorNotice error={approve.error} /> : null}
       {/* The primary action is last, so in Arabic it ends up on the left. */}
       <Group justify="flex-end" gap="sm" wrap="wrap">
-        <Button variant="subtle" color="gray" disabled={pending} onClick={() => setWithdrawOpen(true)} style={{ minHeight: 'var(--touch-target)' }}>
-          {t('review.withdraw')}
-        </Button>
+        {FEATURES.applicationWithdrawal && (
+          <Button variant="subtle" color="gray" disabled={pending} onClick={() => setWithdrawOpen(true)} style={{ minHeight: 'var(--touch-target)' }}>
+            {t('review.withdraw')}
+          </Button>
+        )}
         <Button variant="outline" color="red" disabled={pending} onClick={() => setRejectOpen(true)} style={{ minHeight: 'var(--touch-target)' }}>
           {t('review.reject')}
         </Button>

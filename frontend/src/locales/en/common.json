@@ -196,5 +196,10 @@
     "phone": "Phone",
     "message": "Message",
     "sentAt": "Sent at"
+  },
+  "attendance": {
+    "confirmedTitle": "Attendance confirmed",
+    "confirmedDetail": "Your appointment with Dr {{doctor}} on {{date}} at {{time}}",
+    "openAppointment": "Open the appointment"
   }
 }

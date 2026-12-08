@@ -30,4 +30,10 @@ export const FEATURES = {
   adminServiceCatalog: false,
   /** ADM-07: the audit log viewer (V1-D). */
   adminAuditLog: false,
+  /** ADM-03: marking an application withdrawn (depth). */
+  applicationWithdrawal: false,
+  /** ADM-03: sending the setup link again (depth). */
+  setupLinkResend: false,
+  /** DOC-04: moving a window to another offering (depth). */
+  windowMove: false,
 } as const;
