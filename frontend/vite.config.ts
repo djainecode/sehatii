@@ -35,9 +35,9 @@ const REAL_PATHS = [
   '^/api/v1/me/notifications(/unread-count|/read-all|/[0-9]+/read)?(\\?.*)?$',
   '^/api/v1/links/(confirm-attendance|attendance/inspect)(\\?.*)?$',
   '^/api/v1/(patient|guest)/appointments/[0-9]+/confirm-attendance(\\?.*)?$',
-  // Slice 3: the application, and the admin's queue, detail and document (approve and reject stay on the mock).
+  // Slice 3: the application, and the admin's queue, detail, document, approval and rejection.
   '^/api/v1/applications(\\?.*)?$',
-  '^/api/v1/admin/applications(/[0-9]+(/documents/[0-9]+)?)?(\\?.*)?$',
+  '^/api/v1/admin/applications(/[0-9]+(/documents/[0-9]+|/approve|/reject)?)?(\\?.*)?$',
   // Slice 5: the schedule's windows and days off (the window move stays on the mock).
   '^/api/v1/practice/windows(/[0-9]+(/deactivate)?)?(\\?.*)?$',
   '^/api/v1/practice/days-off(/[0-9]+)?(\\?.*)?$',
