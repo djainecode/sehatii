@@ -113,7 +113,7 @@ public class AppointmentGenerator {
         for (int i = 1; i <= PATIENTS; i++) {
             String nn = String.format(Locale.ROOT, "%02d", i);
             list.add(new SeedPatient(first.get(i % first.size()), family.get((i * 4) % family.size()),
-                    "patient" + nn + "@generated.local", "+2135550004" + nn, i % 3 == 0 ? "ar" : "fr"));
+                    "patient" + nn + "@generated.local", "+2135550007" + nn, i % 3 == 0 ? "ar" : "fr"));
         }
         return list;
     }
