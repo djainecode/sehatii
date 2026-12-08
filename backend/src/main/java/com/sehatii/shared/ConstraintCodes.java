@@ -10,7 +10,8 @@ import java.util.Optional;
  *
  * <p>A slice adds its constraints here when it builds the code path that can hit them. Slice 7 added the idempotency
  * key's {@code appointment_idempotency_uq} (CV-12): two bookings with one key for two doctors don't share a lock, so
- * the second insert meets the unique index, and the answer is the one a replay check would give.
+ * the second insert meets the unique index, and the answer is the one a replay check would give. Slice 3's D3 added
+ * {@code doctor_profile_licence_uq}: two approvals of one licence can both pass the check before either commits.
  */
 public final class ConstraintCodes {
 
@@ -19,7 +20,8 @@ public final class ConstraintCodes {
             "appointment_guest_active_uq", ErrorCode.GUEST_ACTIVE_APPOINTMENT_EXISTS, // BR-07, V005
             "appointment_idempotency_uq", ErrorCode.IDEMPOTENCY_KEY_REUSED,           // CV-12, V005 (slice 7)
             "account_email_uq", ErrorCode.EMAIL_TAKEN,                                // BR-02, V003 (409 at approval)
-            "account_phone_uq", ErrorCode.PHONE_TAKEN);                               // BR-02, V003 (409 at approval)
+            "account_phone_uq", ErrorCode.PHONE_TAKEN,                                // BR-02, V003 (409 at approval)
+            "doctor_profile_licence_uq", ErrorCode.LICENCE_NUMBER_TAKEN);             // FR-DOC-04, V004 (slice 3, D3)
 
     private ConstraintCodes() {
     }

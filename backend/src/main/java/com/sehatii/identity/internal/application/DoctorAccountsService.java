@@ -1,7 +1,9 @@
 package com.sehatii.identity.internal.application;
 
+import com.sehatii.identity.AccountSetupLinkIssued;
 import com.sehatii.identity.DoctorAccounts;
 import com.sehatii.identity.internal.domain.Account;
+import com.sehatii.identity.internal.domain.LinkKind;
 import com.sehatii.identity.internal.domain.Role;
 import com.sehatii.identity.internal.persistence.AccountRepository;
 import com.sehatii.identity.internal.persistence.AccountRowsStore;
@@ -14,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.LongPredicate;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -21,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * IF-02 {@link DoctorAccounts}: the doctor seed's method (S9-21 A, S9-22 B; seed guide 0.3, section 6.1) and, from
- * slice 3, {@link #checkFree} and {@link #setupLinks}. The seed's method runs in
+ * slice 3, {@link #checkFree}, {@link #setupLinks} and {@link #createDoctorAccount}. The seed's method runs in
  * the caller's transaction, so a doctor's account and its practitioner rows commit together or not at all. Nothing
  * here logs: the seed logs what it did, by account id, and never a password.
  */
@@ -33,10 +36,12 @@ class DoctorAccountsService implements DoctorAccounts {
     private final PasswordEncoder passwords;
     private final Clock clock;
     private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher events;
 
     DoctorAccountsService(AccountRepository accounts, AccountRowsStore rows, PasswordEncoder passwords, Clock clock,
-            JdbcTemplate jdbc) {
+            JdbcTemplate jdbc, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
+        this.events = events;
         this.accounts = accounts;
         this.rows = rows;
         this.passwords = passwords;
@@ -68,6 +73,19 @@ class DoctorAccountsService implements DoctorAccounts {
                     views.put(rs.getLong("id"), new SetupLinkView(pending, sent, expires));
                 });
         return views;
+    }
+
+    @Override
+    @Transactional
+    public long createDoctorAccount(NewDoctorAccount d) {
+        Instant now = clock.now();
+        Account account = accounts.saveAndFlush(Account.approvedDoctor(d.email(), d.phone(), d.firstName(),
+                d.familyName(), d.language()));
+        rows.insertChannelDefaults(account.getId());
+        long linkId = rows.issueLink(account.getId(), LinkKind.ACCOUNT_SETUP.name(), now,
+                LinkKind.ACCOUNT_SETUP.expiryFrom(now));
+        events.publishEvent(new AccountSetupLinkIssued(account.getId(), "DOCTOR", linkId));
+        return account.getId();
     }
 
     private static Instant instant(OffsetDateTime at) {

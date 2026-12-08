@@ -10,7 +10,8 @@ import java.util.function.LongPredicate;
  * asks identity for. The doctor seed builds the interface with one method, {@link #ensureSeededDoctor}, which isn't
  * among class diagrams 1.2's methods (a CN-9 line). Slice 3 adds IF-02's own methods ({@code checkFree},
  * {@code createDoctorAccount}, {@code renameDoctor}, {@code setupLink}); its D1 adds {@link #checkFree}, its D2
- * {@link #setupLinks}, class diagrams 1.2's {@code setupLink} for several accounts at once (a CN-9 line).
+ * {@link #setupLinks}, class diagrams 1.2's {@code setupLink} for several accounts at once (a CN-9 line), its D3
+ * {@link #createDoctorAccount}.
  */
 public interface DoctorAccounts {
 
@@ -25,6 +26,28 @@ public interface DoctorAccounts {
 
     /** {@link #checkFree}'s answer. */
     record Availability(boolean emailFree, boolean phoneFree) {
+    }
+
+    /**
+     * IF-02 {@code createDoctorAccount} (SQ-06; AC-02; FR-DOC-05, FR-DOC-06): the account of an approved doctor, in
+     * the caller's transaction, so a refused approval leaves nothing. Role DOCTOR, active, with no password and its
+     * setup pending; the email isn't verified yet (the setup link verifies it, AC-04). S5-28 A's channel choices, and
+     * an ACCOUNT_SETUP link valid 7 days (BR-06) with no token yet; EV-06 {@link AccountSetupLinkIssued} carries the
+     * link's id to notification, which mints the token when it sends NT-11 (S5-02 B).
+     *
+     * <p>The caller has checked the email and the phone ({@link #checkFree}); if another account takes either in the
+     * meantime, the insert fails on {@code account_email_uq} or {@code account_phone_uq}, which answer EMAIL_TAKEN and
+     * PHONE_TAKEN.
+     *
+     * @return the new account's id
+     */
+    long createDoctorAccount(NewDoctorAccount account);
+
+    /**
+     * {@link #createDoctorAccount}'s data, as the application holds it: the names, the email, the phone (E.164) and
+     * the language ({@code ar}, {@code fr} or {@code en}) of the account and of its emails.
+     */
+    record NewDoctorAccount(String firstName, String familyName, String email, String phone, String language) {
     }
 
     /**
