@@ -22,14 +22,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Slice 3, D2 and D3: the admin's reading of the applications and approval (ADM-02, ADM-03; contract 1.1): EP-051
- * {@code GET /api/v1/admin/applications}, EP-052 {@code GET /api/v1/admin/applications/{applicationId}} and EP-053
- * {@code GET /api/v1/admin/applications/{applicationId}/documents/{documentId}} and EP-054
- * {@code POST /api/v1/admin/applications/{applicationId}/approve}. {@code /admin/**} is ADMIN only (the security
+ * Slice 3, D2 to D4: the admin's reading of the applications, approval and rejection (ADM-02, ADM-03; contract 1.1):
+ * EP-051 {@code GET /api/v1/admin/applications}, EP-052 {@code GET /api/v1/admin/applications/{applicationId}} and
+ * EP-053 {@code GET /api/v1/admin/applications/{applicationId}/documents/{documentId}}, EP-054
+ * {@code POST /api/v1/admin/applications/{applicationId}/approve} and EP-055
+ * {@code POST /api/v1/admin/applications/{applicationId}/reject}. {@code /admin/**} is ADMIN only (the security
  * filter: 401 without a session, 403 FORBIDDEN for another role, T-5007); the services check APPLICATION_REVIEW.
  */
 @RestController
@@ -106,6 +108,24 @@ class AdminApplicationController {
     ApplicationDetail approveApplication(@PathVariable("applicationId") @Min(1) Long applicationId,
             HttpServletRequest request) {
         decisions.approve(applicationId, Caller.require().accountId(), request.getRemoteAddr());
+        return detailOf(review.detail(applicationId, language(request)));
+    }
+
+    /**
+     * EP-055's body (contract 1.1, {@code ReasonRequest}). No Bean Validation: the service trims the reason, then
+     * checks it (REQUIRED, TOO_LONG).
+     */
+    record ReasonRequest(String reason) {
+    }
+
+    /**
+     * EP-055: rejects the application with the reason (AA-03), then answers it as EP-052 reads it after the commit,
+     * with the reason and no setup.
+     */
+    @PostMapping("/api/v1/admin/applications/{applicationId}/reject")
+    ApplicationDetail rejectApplication(@PathVariable("applicationId") @Min(1) Long applicationId,
+            @RequestBody ReasonRequest body, HttpServletRequest request) {
+        decisions.reject(applicationId, body.reason(), Caller.require().accountId(), request.getRemoteAddr());
         return detailOf(review.detail(applicationId, language(request)));
     }
 

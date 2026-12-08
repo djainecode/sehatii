@@ -57,6 +57,24 @@ public class DeliveryStore {
     }
 
     /**
+     * DV-01 for an email to an applicant (S5-43; NT-13, slice 3's D4): recipient kind APPLICANT, the application's id,
+     * PENDING, attempts 0, due now, with nothing in {@code params}: the address and the reason are read through IF-07
+     * when the attempt renders. Nothing when a row with this source key and channel exists already
+     * ({@code delivery_source_uq}, log 9.6). The new row's id, if one was written. A null language is stored as
+     * {@code fr}, as the templates read it.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Optional<Long> insertApplicantEmail(String sourceKey, String templateKey, String language,
+            long applicationId, Instant now) {
+        List<Long> ids = jdbc.queryForList("insert into notification.delivery (source_key, channel, template_key,"
+                + " language, recipient_kind, recipient_id, params, status, attempts, next_attempt_at, created_at,"
+                + " updated_at) values (?, 'EMAIL', ?, ?, 'APPLICANT', ?, '{}'::jsonb, 'PENDING', 0, ?, ?, ?)"
+                + " on conflict (source_key, channel) do nothing returning id", Long.class, sourceKey, templateKey,
+                language == null ? "fr" : language, applicationId, at(now), at(now), at(now));
+        return ids.stream().findFirst();
+    }
+
+    /**
      * DV-01 for an appointment message (slice 9): one channel (EMAIL or SMS) to one recipient (ACCOUNT or PROFILE),
      * PENDING, attempts 0, due now, with the appointment's id in {@code params} and nothing else (S5-02 B, rule N-3).
      * Nothing when a row with this source key and channel exists already ({@code delivery_source_uq}, log 9.6). The new
