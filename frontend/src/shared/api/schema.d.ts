@@ -559,7 +559,7 @@ export interface paths {
         };
         /**
          * Suggest specialties and services
-         * @description Autocomplete for SHR-01 and SHR-02: specialties and catalog services matching the text, synonyms and typos included (FR-SRC-09). Outside the search rate limit (S4-5).
+         * @description Autocomplete for SHR-01 and SHR-02: at most 10 specialties and catalog services whose label or synonym contains the text, both normalized (lower case, no accents, no Arabic diacritics, one form of alef, ya and ta marbuta; S9-17 A). There is no similarity matching: typo and script tolerance (FR-SRC-09) is V1-D. Outside the search rate limit (S4-5).
          *
          *     EP-034 · V1 · slice 2 · screens SHR-01, SHR-02 · FR-SRC-01, FR-SRC-09, FR-REF-04
          */
@@ -5455,7 +5455,7 @@ export interface components {
             /** @description So DOC-03, DOC-04 and DOC-05 know phone-only mode without another call (RV-05). */
             bookingMode: components["schemas"]["BookingMode"];
         };
-        /** @description Per type (BR-34): cabinet and clinic need location; home needs coverageAreas; video needs neither. A wrong combination is VALIDATION_FAILED with REQUIRED or NOT_ALLOWED on the field. */
+        /** @description Per type (BR-34): cabinet and clinic need location; home needs coverageAreas; video needs neither. A wrong combination is VALIDATION_FAILED with REQUIRED or NOT_ALLOWED on the field. The four overrides (slotLengthMinutes, price, cancellationWindowHours, modificationPolicy) are V1-D (FR-OFF-09, BR-37): each must be null, which inherits the doctor's value; any other value is VALIDATION_FAILED with NOT_ALLOWED (`allowed`: [null]) on the field (S9-38 A, S9-40 A). */
         OfferingCreate: {
             type: components["schemas"]["OfferingType"];
             location: components["schemas"]["Location"] | null;
@@ -5465,7 +5465,7 @@ export interface components {
             cancellationWindowHours: components["schemas"]["CancellationWindowHours"] | null;
             modificationPolicy: components["schemas"]["ModificationPolicy"] | null;
         };
-        /** @description The type is fixed. Setting an override equal to the inherited value is allowed (pinning, FR-POL-06). */
+        /** @description The type is fixed. The four overrides are V1-D (FR-OFF-09, BR-37): each must be null, and any other value is VALIDATION_FAILED with NOT_ALLOWED (`allowed`: [null]) on the field (S9-38 A, S9-40 A). Pinning an override to the inherited value (FR-POL-06) comes with them. */
         OfferingUpdate: {
             location: components["schemas"]["Location"] | null;
             coverageAreas: components["schemas"]["CoverageArea"][] | null;
@@ -5504,6 +5504,7 @@ export interface components {
             bio: components["schemas"]["Bio"] | null;
             spokenLanguageCodes: string[];
             publicPhone: string | null;
+            /** @description Must be false: the coverage label is V1-D (FR-DOC-18). true is VALIDATION_FAILED with NOT_ALLOWED (`allowed`: [false]) (S9-38 A). */
             coverageAgreement: boolean;
         };
         PhotoUpload: {
@@ -5547,6 +5548,7 @@ export interface components {
         /** @description The whole section; labels left out are removed. */
         PracticeServicesUpdate: {
             selectedServiceCodes: string[];
+            /** @description Must be empty: custom labels are V1-D (FR-SVC-01). A non-empty list is VALIDATION_FAILED with NOT_ALLOWED on customLabels (S9-38 A). */
             customLabels: {
                 id: number | null;
                 text: string;
@@ -12497,6 +12499,7 @@ export interface operations {
                 communeCode?: components["schemas"]["CommuneCode"];
                 /** @description Today to today plus 28 days, inclusive. */
                 from?: components["schemas"]["LocalDate"];
+                /** @description Not before `from` (or today without it) and at most today plus 28 days; outside that, 400 VALIDATION_FAILED with OUT_OF_RANGE and the bounds as `min` and `max`. */
                 to?: components["schemas"]["LocalDate"];
                 /** @description Repeat for several (CV-07.4); a doctor matches if they speak any. */
                 spokenLanguage?: string[];
@@ -12504,6 +12507,7 @@ export interface operations {
                 coverageAgreement?: boolean;
                 minPrice?: components["schemas"]["Price"];
                 maxPrice?: components["schemas"]["Price"];
+                /** @description PRICE answers 400 VALIDATION_FAILED with NOT_ALLOWED on `sort` (`allowed`: EARLIEST, NAME) until the price sort is built (V1-D; S9-27 A). */
                 sort?: "EARLIEST" | "NAME" | "PRICE";
                 /** @description From 1 (S-10). */
                 page?: components["parameters"]["Page"];
