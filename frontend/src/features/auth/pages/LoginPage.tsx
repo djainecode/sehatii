@@ -20,6 +20,7 @@ import { IconInfoCircle } from '@tabler/icons-react';
 import { useLogin } from '../api/useLogin';
 import { FormErrorFieldSet } from '../../../shared/ui/FormErrorFieldSet/FormErrorFieldSet';
 import { useSession } from '../../../app/session';
+import { safeReturnTo } from '../lib/returnTo';
 import type { ApiError } from '../../../shared/api/errors';
 import classes from './AuthPage.module.css';
 
@@ -29,7 +30,7 @@ export function LoginPage() {
 
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const returnTo = searchParams.get('returnTo');
+  const returnTo = safeReturnTo(searchParams.get('returnTo'));
 
   const login = useLogin();
 
