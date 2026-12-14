@@ -16,10 +16,13 @@
 [CmdletBinding()]
 param(
     [string]$Container = 'sehatii-skeleton-postgres-1',
-    [string]$OutDir = (Join-Path $PSScriptRoot '..\..\backups')
+    [string]$OutDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 leaves $PSScriptRoot empty in a param block's default values, so the default folder is set
+# here, in the script's body, where both 5.1 and 7 fill it.
+if (-not $OutDir) { $OutDir = Join-Path $PSScriptRoot '..\..\backups' }
 
 function Assert-Exit([string]$What) {
     if ($LASTEXITCODE -ne 0) { throw "$What failed (exit code $LASTEXITCODE)." }
