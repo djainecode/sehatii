@@ -1,14 +1,15 @@
-# Sehatii API contract 1.1. Edit only versioned files; openapi.yaml is a copy made by sync-openapi.ps1 (CV-16).
+# Sehatii API contract 1.2. Edit only versioned files; openapi.yaml is a copy made by sync-openapi.ps1 (CV-16).
 openapi: 3.1.0
 info:
   title: Sehatii API
-  version: '1.1'
+  version: '1.2'
   description: |
-    The API contract of Sehatii, version 1.1: slices 1 to 11 of plan section 5 (the whole v1 core) and the stretch tiers ST1 to ST6 and ST*.
+    The API contract of Sehatii, version 1.2: slices 1 to 11 of plan section 5 (the whole v1 core) and the stretch tiers ST1 to ST6 and ST*.
     Endpoints follow the inventory of permissions 1.8 (EP-xxx in `x-endpoint-id`) and the rules of conventions 1.4. Drafts 0.1 to 0.6 and the candidate 1.0-rc1 stay as delivered. From 1.0 the change rule of CV-17 applies, with provisional stretch operations outside it until their screens are drawn.
     Stretch operations carry `x-provisional: true` (D8-P1); stretch additions to v1 operations are listed in their `x-stretch` and are not in the v1 schemas (D8-P2).
 
-    Changes in this version (1.1), then in 1.0, 1.0-rc1, 0.6, 0.5, 0.4 and 0.3
+    Changes in this version (1.2), then in 1.1, 1.0, 1.0-rc1, 0.6, 0.5, 0.4 and 0.3
+    - (1.2) Change note CN-9 (step 9; applied in step 10, S10-02) and S10-10. Descriptions: EP-034 matches normalized containment in labels and synonyms, without similarity (CN9-11, S9-17 A); EP-100's `to` bound and OUT_OF_RANGE (CN9-21), and `sort=PRICE` refused until V1-D (CN9-24, S9-27 A); the deferred fields of OfferingCreate, OfferingUpdate, PracticeProfileUpdate.coverageAgreement and PracticeServicesUpdate.customLabels are refused unless they carry the stored default (CN9-35, S9-38 A). Schema: the cap of 30 on ConsultationTypeList.items and PublicDoctor.consultationTypes is removed (CN9-39, S10-10 A). No path, operationId, enum or required list changes.
     - (1.1) Change note CN-6 (step 5): EP-133 and EP-134 belong to identity (CN6-06, S5-26 B), and EP-305 to EP-307 to practitioner (CN6-05, S5-09 B). Only `x-module` and the tag change; no path, operationId, schema or example changes.
     - (1.0) The closing review of step 4 (contract-review 1.0, decided 31 October 2026) and change note CN-5:
       - Cancellation.movedTo carries the new appointment's startAt and endAt; PracticeAppointment's cancelReason becomes the same `cancellation` object as the patient side (RV-02).
@@ -3086,7 +3087,7 @@ paths:
       operationId: suggestSearchTerms
       summary: Suggest specialties and services
       description: |-
-        Autocomplete for SHR-01 and SHR-02: specialties and catalog services matching the text, synonyms and typos included (FR-SRC-09). Outside the search rate limit (S4-5).
+        Autocomplete for SHR-01 and SHR-02: at most 10 specialties and catalog services whose label or synonym contains the text, both normalized (lower case, no accents, no Arabic diacritics, one form of alef, ya and ta marbuta; S9-17 A). There is no similarity matching: typo and script tolerance (FR-SRC-09) is V1-D. Outside the search rate limit (S4-5).
 
         EP-034 · V1 · slice 2 · screens SHR-01, SHR-02 · FR-SRC-01, FR-SRC-09, FR-REF-04
       x-endpoint-id: EP-034
@@ -10960,6 +10961,8 @@ paths:
         required: false
         schema:
           $ref: '#/components/schemas/LocalDate'
+        description: Not before `from` (or today without it) and at most today plus 28 days; outside that, 400 VALIDATION_FAILED with OUT_OF_RANGE
+          and the bounds as `min` and `max`.
       - name: spokenLanguage
         in: query
         required: false
@@ -10998,6 +11001,8 @@ paths:
           - NAME
           - PRICE
           default: EARLIEST
+        description: 'PRICE answers 400 VALIDATION_FAILED with NOT_ALLOWED on `sort` (`allowed`: EARLIEST, NAME) until the price sort is built
+          (V1-D; S9-27 A).'
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/Size'
       - $ref: '#/components/parameters/AcceptLanguage'
@@ -36409,7 +36414,9 @@ components:
           - $ref: '#/components/schemas/ModificationPolicy'
           - type: 'null'
       description: 'Per type (BR-34): cabinet and clinic need location; home needs coverageAreas; video needs neither. A wrong combination is
-        VALIDATION_FAILED with REQUIRED or NOT_ALLOWED on the field.'
+        VALIDATION_FAILED with REQUIRED or NOT_ALLOWED on the field. The four overrides (slotLengthMinutes, price, cancellationWindowHours, modificationPolicy)
+        are V1-D (FR-OFF-09, BR-37): each must be null, which inherits the doctor''s value; any other value is VALIDATION_FAILED with NOT_ALLOWED
+        (`allowed`: [null]) on the field (S9-38 A, S9-40 A).'
     OfferingUpdate:
       type: object
       additionalProperties: false
@@ -36450,7 +36457,9 @@ components:
           oneOf:
           - $ref: '#/components/schemas/ModificationPolicy'
           - type: 'null'
-      description: The type is fixed. Setting an override equal to the inherited value is allowed (pinning, FR-POL-06).
+      description: 'The type is fixed. The four overrides are V1-D (FR-OFF-09, BR-37): each must be null, and any other value is VALIDATION_FAILED
+        with NOT_ALLOWED (`allowed`: [null]) on the field (S9-38 A, S9-40 A). Pinning an override to the inherited value (FR-POL-06) comes with
+        them.'
     PracticeProfile:
       type: object
       required:
@@ -36568,6 +36577,8 @@ components:
           - type: 'null'
         coverageAgreement:
           type: boolean
+          description: 'Must be false: the coverage label is V1-D (FR-DOC-18). true is VALIDATION_FAILED with NOT_ALLOWED (`allowed`: [false])
+            (S9-38 A).'
       description: Locked fields aren't part of it; sending one is an unknown field, VALIDATION_FAILED (CN4-10).
     PhotoUpload:
       type: object
@@ -36704,6 +36715,8 @@ components:
         customLabels:
           type: array
           maxItems: 20
+          description: 'Must be empty: custom labels are V1-D (FR-SVC-01). A non-empty list is VALIDATION_FAILED with NOT_ALLOWED on customLabels
+            (S9-38 A).'
           items:
             type: object
             additionalProperties: false
@@ -36796,7 +36809,6 @@ components:
       properties:
         items:
           type: array
-          maxItems: 30
           items:
             $ref: '#/components/schemas/ConsultationType'
         allowedDurationStepMinutes:
@@ -37582,7 +37594,6 @@ components:
             $ref: '#/components/schemas/PublicOffering'
         consultationTypes:
           type: array
-          maxItems: 30
           items:
             $ref: '#/components/schemas/PublicConsultationType'
           description: Empty when the doctor hasn't enabled types.
