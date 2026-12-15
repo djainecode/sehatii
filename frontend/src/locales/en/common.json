@@ -42,6 +42,7 @@
   "pager": {
     "page": "Page {{page}} of {{total}}",
     "results": "{{count}} results",
+    "results_one": "{{count}} result",
     "backToFirst": "Go to page 1"
   },
   "price": "{{amount}} DA",
