@@ -61,6 +61,7 @@
     "download": "Télécharger",
     "removedOn": "Documents supprimés le",
     "removedKept": "Conservés : numéro d'autorisation, date et auteur de la vérification.",
+    "previewFailed": "L'aperçu n'a pas pu se charger. Utilisez Télécharger pour ouvrir le fichier.",
     "approve": "Accepter",
     "reject": "Refuser",
     "withdraw": "Marquer comme retirée",

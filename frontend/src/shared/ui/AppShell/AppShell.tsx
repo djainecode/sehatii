@@ -1,6 +1,7 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
+  ActionIcon,
   Button,
   Text,
   Group,
@@ -10,6 +11,7 @@ import {
   Anchor,
 } from '@mantine/core';
 import {
+  IconLanguage,
   IconLogout,
   IconSettings,
   IconCalendar,
@@ -38,10 +40,11 @@ const LANGUAGES = [
 
 export function AppShell() {
   const { t, i18n } = useTranslation();
-  const { account, sessionExpired, clearSessionExpired } = useSession();
+  const { account, sessionExpired } = useSession();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const logout = useLogout();
+  const currentLang = i18n.language.split('-')[0];
 
   // Guest pages (/m...) show the language switch only: no bell, no account items.
   const guestPage = pathname === '/m' || pathname.startsWith('/m/');
@@ -71,7 +74,7 @@ export function AppShell() {
             size="xs"
             variant="light"
             color="orange"
-            onClick={() => { clearSessionExpired(); navigate('/login'); }}
+            onClick={() => navigate('/login')}
           >
             {t('sessionExpired.action')}
           </Button>
@@ -90,19 +93,44 @@ export function AppShell() {
           </Link>
 
           {/* Right side */}
-          <Group gap="sm">
+          <Group gap="sm" wrap="nowrap" className={classes.headerRight}>
             {!guestPage && <MyAppointmentsLink />}
             {/* Language switch */}
             <Select
               data={LANGUAGES}
-              value={i18n.language.split('-')[0]}
+              value={currentLang}
               onChange={handleLanguageChange}
               size="xs"
               w={110}
               aria-label={t('nav.language')}
               withCheckIcon={false}
               allowDeselect={false}
+              visibleFrom="sm"
             />
+            <Menu shadow="md" width={140} position="bottom-end">
+              <Menu.Target>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  size="md"
+                  hiddenFrom="sm"
+                  aria-label={t('nav.language')}
+                >
+                  <IconLanguage size={18} />
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {LANGUAGES.map((lang) => (
+                  <Menu.Item
+                    key={lang.value}
+                    fw={lang.value === currentLang ? 700 : undefined}
+                    onClick={() => handleLanguageChange(lang.value)}
+                  >
+                    {lang.label}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
 
             {guestPage ? null : account ? (
               <>
@@ -112,8 +140,8 @@ export function AppShell() {
                 {/* User menu */}
                 <Menu shadow="md" width={200} position="bottom-end">
                   <Menu.Target>
-                    <Button variant="subtle" size="sm" px="xs">
-                      <Avatar size="sm" radius="xl" color="teal" mr={6}>
+                    <Button variant="subtle" size="sm" px={{ base: 4, sm: 'xs' }}>
+                      <Avatar size="sm" radius="xl" color="teal" me={{ base: 0, sm: 6 }}>
                         {(account.firstName?.[0] ?? account.email[0]).toUpperCase()}
                       </Avatar>
                       <Text size="sm" fw={500} visibleFrom="sm">
@@ -208,11 +236,11 @@ export function AppShell() {
                 </Menu>
               </>
             ) : (
-              <Group gap="xs">
-                <Button component={Link} to="/login" variant="subtle" size="sm">
+              <Group gap="xs" wrap="nowrap" className={classes.authGroup}>
+                <Button component={Link} to="/login" variant="subtle" size="sm" className={classes.authButton}>
                   {t('nav.login')}
                 </Button>
-                <Button component={Link} to="/register" size="sm">
+                <Button component={Link} to="/register" size="sm" className={classes.authButton}>
                   {t('nav.register')}
                 </Button>
               </Group>

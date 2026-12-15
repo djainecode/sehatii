@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../shared/api/client';
 import { unwrap } from '../../../shared/api/errors';
@@ -36,6 +37,46 @@ export function useApplication(id: number | undefined) {
 /** EP-053: the document is streamed by the server; the page shows it in an iframe or image and links to it. */
 export const applicationDocumentUrl = (applicationId: number, documentId: number) =>
   `/api/v1/admin/applications/${applicationId}/documents/${documentId}`;
+
+/**
+ * EP-053 in a frame: the backend sends Spring Security's default `X-Frame-Options: DENY`, so a frame that loads the
+ * document's URL is blocked (images and the Download link aren't framed, so they work). The PDF is fetched once
+ * through the API client (its refresh and CSRF rules apply) and framed from a `blob:` URL, which the header doesn't
+ * cover. The URL is revoked when the document changes or the viewer goes away.
+ */
+export function useDocumentBlobUrl(applicationId: number, documentId: number, enabled: boolean) {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let cancelled = false;
+    let made: string | null = null;
+    setBlobUrl(null);
+    setFailed(false);
+    api
+      .GET('/api/v1/admin/applications/{applicationId}/documents/{documentId}', {
+        params: { path: { applicationId, documentId } },
+        parseAs: 'blob',
+      })
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error !== undefined || !(data instanceof Blob)) {
+          setFailed(true);
+          return;
+        }
+        made = URL.createObjectURL(data);
+        setBlobUrl(made);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [applicationId, documentId, enabled]);
+  return { blobUrl, failed };
+}
 
 function useStore(id: number) {
   const qc = useQueryClient();
