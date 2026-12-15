@@ -1,6 +1,8 @@
 # Sehatii
 
-Sehatii is an online platform for booking medical consultations with private practitioners in Algeria: in person, by video or at home, by appointment or with a queue ticket. This repository holds the code: a Spring Boot backend (a modular monolith on PostgreSQL), the React frontend, and the smart-search assistant.
+Sehatii is an online platform for booking medical consultations with private practitioners in Algeria: in person, by video or at home, by appointment or with a queue ticket. This repository holds the code: a Spring Boot backend (a modular monolith on PostgreSQL) and the React frontend.
+
+**What v1 builds.** The contract (`docs/03-api/openapi.yaml`) describes the whole platform. The backend builds 83 of its operations, the ones listed in `backend/src/test/resources/contract/expected-operations.txt`. In mixed mode the frontend sends those to the backend and every other operation to a mock of the contract, so screens of features that aren't built yet still render with example data.
 
 ## What's in this repository
 
@@ -10,7 +12,6 @@ Sehatii is an online platform for booking medical consultations with private pra
 | `docs/03-api/openapi.yaml` | The API contract (OpenAPI 3.1). The backend is checked against it on every pull request, and the frontend generates its types and its mock server from it. It's a copy: never edit it here. A new version arrives as a pull request that replaces the whole file |
 | `.github/workflows/` | CI on GitHub Actions |
 | `frontend/` | React 19, TypeScript, Vite, Mantine UI, TanStack Query, i18next (`ar` RTL, `fr`, `en`). See [frontend/README.md](frontend/README.md) |
-| `search-assistant/` | Comes with its own README when it lands |
 
 ## Before you start
 
@@ -23,7 +24,7 @@ Sehatii is an online platform for booking medical consultations with private pra
 
 **WSL 2 on Windows** works as Linux, with Docker Desktop's WSL integration turned on for your distribution. GitHub refuses passwords over HTTPS, so let Git in WSL use the Windows Git Credential Manager that Git for Windows installed. Depending on your Git for Windows build, it's in `ucrt64/bin` or `mingw64/bin`, so find it first with `ls "/mnt/c/Program Files/Git/"*/bin/git-credential-manager.exe`, then point Git at the path it prints, for example `git config --global credential.helper "/mnt/c/Program\ Files/Git/mingw64/bin/git-credential-manager.exe"`.
 
-You don't need Maven: the project carries its own wrapper (`mvnw`, `mvnw.cmd`), which downloads the right Maven the first time. Four ports must be free: **5433** (PostgreSQL), **8080** (the backend), **1025** and **8025** (Mailpit, the mail catcher).
+You don't need Maven: the project carries its own wrapper (`mvnw`, `mvnw.cmd`), which downloads the right Maven the first time. Four ports must be free for the backend: **5433** (PostgreSQL), **8080** (the backend), **1025** and **8025** (Mailpit, the mail catcher). The frontend adds **5173** (the app) and **4010** (the mock).
 
 The first run downloads Maven, the libraries and the Docker images, so give it a few minutes. Later runs start in under a minute.
 
@@ -93,6 +94,7 @@ npm ci --legacy-peer-deps
     $env:API_TARGET = "mixed"; npm run dev    # Windows PowerShell
     # API_TARGET=mixed npm run dev            # Linux / macOS
     ```
+  - **Or, instead of terminals 2 and 3, one terminal:** `$env:API_TARGET = "mixed"; npm run dev:all` starts the mock and the app together (`API_TARGET=mixed npm run dev:all` on Linux). The backend still runs in terminal 1.
 - **Mock-only mode** (no backend needed): run Terminal 2 (Prism) and `npm run dev` in Terminal 3.
 - **Real-only mode:** `$env:API_TARGET = "real"; npm run dev` (requires all endpoints on the backend).
 
@@ -117,12 +119,11 @@ npm run build        # Production build
 ./mvnw verify            # Linux
 ```
 
-Docker must be running. The tests start their own PostgreSQL 17 and Mailpit containers (Testcontainers), separate from the ones above, so your dev data is never touched. One PostgreSQL container serves the whole run, so a new backend test extends `WebTestBase` (MockMvc and the test helpers) or `DatabaseTestBase`, and deletes the rows it commits. `verify` runs everything CI runs:
+Docker must be running. The tests start their own PostgreSQL 17 and Mailpit containers (Testcontainers), separate from the ones above, so your dev data is never touched. One PostgreSQL container serves the whole run, so a new backend test extends `WebTestBase` (MockMvc and the test helpers) or `DatabaseTestBase`, and deletes the rows it commits. The doctor seed's tests extend `SeedTestBase`, which turns the seed on, so a run starts three Spring contexts on that one container. `verify` runs everything CI runs:
 - the unit, integration, database, concurrency, API, permission and job tests;
 - Spring Modulith's check that no module reaches into another's internals;
 - the **contract check**: every operation the backend exposes must match `docs/03-api/openapi.yaml`, and every operation listed in `backend/src/test/resources/contract/expected-operations.txt` must be exposed. Its report is in `backend/target/contract-check/report.txt`.
 
-It takes about two minutes.
 
 ## The demo profile
 
@@ -133,11 +134,19 @@ The demo runs the backend in a container next to the database, with JSON logs an
 docker compose --profile demo up -d --build
 ```
 
-On Linux, use `./mvnw` instead of `.\mvnw.cmd`. Before the demo's first start on an empty database, set `SEHATII_FIRST_ADMIN_EMAIL`, `SEHATII_FIRST_ADMIN_PASSWORD` and `SEHATII_SEED_DOCTOR_PASSWORD` in `backend/.env`: the demo has no throwaway admin and no default password for the seeded doctors, and it refuses to start without them. The backend listens on `127.0.0.1:8080` only. `docker compose --profile demo down` stops it.
+On Linux, use `./mvnw` instead of `.\mvnw.cmd`. Package the jar first: the image copies whatever jar is in `backend/target/`.
+
+Before the demo's first start on an empty database, set `SEHATII_FIRST_ADMIN_EMAIL`, `SEHATII_FIRST_ADMIN_PASSWORD` and `SEHATII_SEED_DOCTOR_PASSWORD` in `backend/.env`. The demo has no throwaway admin and no default password for the seeded doctors, and it refuses to start without them. At its first start it also generates demo data: about 60 doctors, 30 patients (their password is `SEHATII_SEED_DOCTOR_PASSWORD` too) and a few weeks of appointments. It never changes them after that.
+
+`Started SehatiiApplication` is logged before the seed runs, so it doesn't mean the demo is ready. Wait for the log line `Seed generator: … patients:`, or for http://localhost:8080/api/v1/reference/specialties to answer 200.
+
+The backend listens on `127.0.0.1:8080` only. Open the app through the frontend in mixed mode, at http://localhost:5173. In the demo the SMS panel needs an admin login. `docker compose --profile demo down` stops it.
+
+**Backups.** `backend/scripts/backup/` holds `backup.ps1`, which makes one `pg_dump` of the demo database into `backend/backups/`, and `restore-check.ps1`, which restores a dump into a new database in the same container and compares the two. Their README says how to register the backup as a nightly task.
 
 ## Working on the code
 
-- **Branches and pull requests.** `main` is protected. Work on a branch and open a pull request; the `backend` check must be green before merge. CI runs it only when the pull request touches `backend/`, the contract, or the workflow; for any other change it's skipped, which counts as green.
+- **Branches and pull requests.** Work on a branch and open a pull request. `main` has no branch protection: this private repository's plan doesn't offer it. So the rule is kept by hand. Merge only when the pull request page shows its checks green. The repository allows squash merges only, and branches aren't deleted after a merge. The `backend` check runs only when the pull request touches `backend/`, the contract or the workflow, and is skipped otherwise. The `frontend` check runs on every pull request.
 - **Files are UTF-8 without a byte-order mark.** VS Code and IntelliJ save that way by default. Windows PowerShell 5.1's `Set-Content -Encoding UTF8` adds a BOM, which breaks the Java build. If you write a file from PowerShell, use `[System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false)))`.
 - **Line endings** are set by `.gitattributes`. Don't change them by hand.
 - **Never commit `backend/.env`.** It's in `.gitignore`, and it holds your local secrets. `backend/.env.example` lists the variables, without values.
