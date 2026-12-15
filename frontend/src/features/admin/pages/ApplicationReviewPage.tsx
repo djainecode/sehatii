@@ -9,6 +9,7 @@ import {
   Grid,
   Group,
   List,
+  Loader,
   Modal,
   Skeleton,
   Stack,
@@ -20,6 +21,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   applicationDocumentUrl,
+  useDocumentBlobUrl,
   useApplication,
   useApproveApplication,
   useRejectApplication,
@@ -72,6 +74,7 @@ function DocumentViewer({ app, inline }: { app: ApplicationDetail; inline: boole
   const doc = app.document;
   const url = applicationDocumentUrl(app.id, doc.id);
   const isPdf = doc.contentType === 'application/pdf';
+  const pdf = useDocumentBlobUrl(app.id, doc.id, isPdf && !doc.removedAt);
 
   if (doc.removedAt) {
     return (
@@ -87,7 +90,15 @@ function DocumentViewer({ app, inline }: { app: ApplicationDetail; inline: boole
   }
 
   const viewer = isPdf ? (
-    <iframe src={url} title={doc.name} style={{ inlineSize: '100%', blockSize: inline ? '70vh' : '85vh', border: 0 }} />
+    pdf.blobUrl ? (
+      <iframe src={pdf.blobUrl} title={doc.name} style={{ inlineSize: '100%', blockSize: inline ? '70vh' : '85vh', border: 0 }} />
+    ) : pdf.failed ? (
+      <Text size="sm" c="dimmed">
+        {t('review.previewFailed')}
+      </Text>
+    ) : (
+      <Loader size="sm" />
+    )
   ) : (
     <img src={url} alt={doc.name} style={{ maxInlineSize: '100%', display: 'block' }} />
   );

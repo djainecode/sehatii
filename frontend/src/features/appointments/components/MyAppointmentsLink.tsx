@@ -21,7 +21,7 @@ export function MyAppointmentsLink() {
   const { account } = useSession();
   if (account?.role !== 'PATIENT' && !__USE_MOCK__) return null;
   return (
-    <Anchor component={Link} to="/appointments" size="sm" fw={500} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 'var(--touch-target)' }}>
+    <Anchor component={Link} to="/appointments" size="sm" fw={500} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 'var(--touch-target)', whiteSpace: 'nowrap' }}>
       <IconCalendar size={16} aria-hidden style={{ marginInlineEnd: 6 }} />
       {t('nav.myAppointments')}
       {__USE_MOCK__ && <MockCount />}

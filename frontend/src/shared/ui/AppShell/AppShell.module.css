@@ -42,6 +42,34 @@
   color: var(--mantine-color-teal-7);
   text-decoration: none;
   letter-spacing: -0.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.headerRight {
+  min-width: 0;
+}
+
+@media (max-width: 47.99em) {
+  .headerInner {
+    gap: var(--mantine-spacing-xs);
+    padding-inline: var(--mantine-spacing-xs);
+  }
+
+  .headerRight {
+    gap: 6px;
+  }
+
+  .authGroup {
+    gap: 4px;
+  }
+
+  .authButton {
+    height: 30px;
+    padding-inline: 8px;
+    font-size: var(--mantine-font-size-xs);
+    white-space: nowrap;
+  }
 }
 
 .navLinks {

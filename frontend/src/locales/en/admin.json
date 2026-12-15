@@ -61,6 +61,7 @@
     "download": "Download",
     "removedOn": "Documents removed on",
     "removedKept": "Kept: licence number, verified date and verifier.",
+    "previewFailed": "The preview couldn't load. Use Download to open the file.",
     "approve": "Approve",
     "reject": "Reject",
     "withdraw": "Mark withdrawn",
