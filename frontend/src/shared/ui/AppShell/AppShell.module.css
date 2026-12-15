@@ -10,6 +10,12 @@
   flex-direction: column;
 }
 
+/* .main is a flex column, so a page's Mantine Container (max-width, auto margins, no width) shrank to its content.
+   Every page's top-level Container takes the full width, up to its own max-width. */
+.main > :global(.mantine-Container-root) {
+  width: 100%;
+}
+
 .header {
   position: sticky;
   inset-block-start: 0;

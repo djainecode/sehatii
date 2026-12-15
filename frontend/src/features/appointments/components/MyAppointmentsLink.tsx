@@ -23,7 +23,7 @@ export function MyAppointmentsLink() {
   return (
     <Anchor component={Link} to="/appointments" size="sm" fw={500} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 'var(--touch-target)' }}>
       <IconCalendar size={16} aria-hidden style={{ marginInlineEnd: 6 }} />
-      {t('nav.appointments')}
+      {t('nav.myAppointments')}
       {__USE_MOCK__ && <MockCount />}
     </Anchor>
   );
